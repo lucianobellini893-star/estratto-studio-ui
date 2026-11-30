@@ -183,10 +183,15 @@
   catch(error){$('template-result-title').textContent=usingTemplate.data.title||'';$('template-result-text').textContent=usingTemplate.data.text||'';$('template-use-message').textContent=error.message;}
  }
  function useTemplate(row){
-  usingTemplate=row;const select=$('template-use-client');select.replaceChildren(new Option('Ввести вручную',''));for(const client of library.clients)select.add(new Option(client.name,client.id));
+  usingTemplate=row;const used=String((row.data.title||'')+' '+(row.data.text||''));
+  for(const [field,input] of [['client_name','template-use-name'],['company','template-use-company'],['amount','template-use-amount'],['date','template-use-date']]){const label=$(input).closest('label');label.hidden=!used.includes('{{'+field+'}}')&&!new RegExp('{{\\s*'+field+'\\s*}}').test(used);}
+  for(const row of $('template-use-form').querySelectorAll('.row'))row.hidden=[...row.querySelectorAll('label')].every(label=>label.hidden);const select=$('template-use-client');select.replaceChildren(new Option('Ввести вручную',''));for(const client of library.clients)select.add(new Option(client.name,client.id));select.closest('label').hidden=!library.clients.length;
   $('template-use-name').value='';$('template-use-company').value=current('editor').coName||'';$('template-use-amount').value='';$('template-use-date').value=new Date().toLocaleDateString('it-IT');
   $('template-use-title').textContent=row.name;previewTemplate();$('template-use-dialog').showModal();
  }
+ window.EstrattoUseTemplate=preset=>{const data={...current('mail'),title:preset.title,text:preset.text};delete data.runs;useTemplate({id:preset.id||'preset',name:preset.name,data});setTimeout(()=>{const first=[...$('template-use-form').querySelectorAll('label:not([hidden]) input')].find(input=>!input.value);if(first)first.focus();},30);};
+ window.EstrattoSavedTemplates=()=>clone(library.templates).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+ window.EstrattoOpenSavedTemplate=templateId=>{const row=library.templates.find(item=>item.id===templateId);if(row)useTemplate(row);};
  $('template-use-client').addEventListener('change',event=>{const client=library.clients.find(row=>row.id===event.target.value);if(client)$('template-use-name').value=client.name;previewTemplate();});
  $('template-use-form').addEventListener('input',previewTemplate);
  for(const id of ['template-use-close','template-use-cancel'])$(id).addEventListener('click',()=>$('template-use-dialog').close());
