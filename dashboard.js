@@ -3,8 +3,8 @@
  'use strict';
  const $ = id => document.getElementById(id);
  if (!$('page-overview') || !$('dl-rows')) return;
- const names = { editor: 'Выписка по сделкам', account: 'Выписка по счёту', mail: 'Письмо', withdrawal: 'Вывод на банк. счёт', transfer: 'Получение средств', contracts: 'Договор' };
- const typePage = { editor: 'editor', account: 'account', mail: 'mail', withdrawal: 'withdrawal', transfer: 'transfer', contracts: 'contracts' };
+ const names = { editor: 'Выписка по сделкам', account: 'Выписка по счёту', mail: 'Письмо', withdrawal: 'Вывод на банк. счёт', transfer: 'Перевод на банк. счёт', contracts: 'Договор' };
+ const typePage = { editor: 'editor', account: 'account', mail: 'mail', withdrawal: 'transfer', transfer: 'transfer', contracts: 'contracts' };
  let files = [];
  const tones = ['#F4D3C6', '#C9DBF8', '#DCD0F5', '#F6E3B0', '#CDEBD8', '#F5CADB'];
  const filters = { client: '', type: '', from: '', to: '', kind: '', q: '' };
@@ -63,13 +63,13 @@
   const legend = $('kpi-drafts-legend'); legend.replaceChildren();
   for (const p of parts) { const s = el('span'); const dot = el('i'); dot.style.background = p.c; s.append(dot, document.createTextNode(p.t + ' ' + p.v)); legend.append(s); }
 
-  const clients = lib.clients || [];
-  $('kpi-clients').textContent = clients.length;
-  const active = new Set(month.map(r => r.client.toLocaleLowerCase()));
-  const withDocs = clients.filter(c => active.has(String(c.name).toLocaleLowerCase())).length;
-  bar($('kpi-clients-bar'), [{ v: withDocs, c: 'var(--blue)', t: 'С документами в этом месяце' }, { v: clients.length - withDocs, c: '#E3E6EC', t: 'Без документов' }]);
-  $('kpi-clients-note').textContent = clients.length ? withDocs + ' с документами в этом месяце' : 'Добавьте первого клиента';
-  $('kpi-clients-people').replaceChildren(...clients.slice(-6).reverse().map(c => avatar(c.name)));
+  const all = [...new Set(rows.map(r => r.client).filter(Boolean))];
+  $('kpi-clients').textContent = all.length;
+  const active = new Set(month.map(r => r.client).filter(Boolean));
+  const withDocs = all.filter(n => active.has(n)).length;
+  bar($('kpi-clients-bar'), [{ v: withDocs, c: 'var(--blue)', t: 'С документами в этом месяце' }, { v: all.length - withDocs, c: '#E3E6EC', t: 'Ранее' }]);
+  $('kpi-clients-note').textContent = all.length ? withDocs + ' с документами в этом месяце' : 'Появятся после первого документа';
+  $('kpi-clients-people').replaceChildren(...all.slice(0, 6).map(n => avatar(n)));
 
   // Last 7 days of activity: exports + draft updates.
   const host = $('act-bars'); host.replaceChildren();

@@ -133,7 +133,7 @@
   if(write(next)){renderHistory();return rowId;}return false;
  };
  let archiveRows=[];
- const fileNames={editor:'Выписка по сделкам',account:'Выписка по счёту',withdrawal:'Вывод на банковский счёт',transfer:'Получение средств',contracts:'Договор',mail:'Письмо'};
+ const fileNames={editor:'Выписка по сделкам',account:'Выписка по счёту',withdrawal:'Вывод на банковский счёт',transfer:'Перевод на банк. счёт',contracts:'Договор',mail:'Письмо'};
  function refreshArchive(){if(!window.EstrattoArchive)return;window.EstrattoArchive.list().then(rows=>{archiveRows=rows;renderHistory();}).catch(()=>{});}
  document.addEventListener('estratto:archive',refreshArchive);
  function pdfButton(fileId){return button('Скачать PDF',()=>window.EstrattoArchive.download(fileId).catch(error=>notice(error.message,true)),'primary');}
