@@ -14,7 +14,9 @@
   };
   const header=value=>String(value).trim().toLowerCase().replace(/[^a-z0-9]/g,'');
   const statusCode=value=>approved.has(normalize(value))?'approved':['rejected','declined'].includes(normalize(value))?'rejected':['cancelled','canceled','expired'].includes(normalize(value))?'cancelled':normalize(value)==='failed'?'failed':'pending';
-  const methodNames={ 'bank account':'Bonifico bancario','bank transfer':'Bonifico bancario','wire transfer':'Bonifico bancario','bank card':'Carta bancaria','credit card':'Carta di credito','debit card':'Carta di debito','crypto':'Trasferimento di criptoattività','cryptocurrency':'Trasferimento di criptoattività','cash':'Contanti','manual':'Operazione manuale' };
+  const methodNames={ 'bank account':'Bonifico bancario','bank transfer':'Bonifico bancario','wire transfer':'Bonifico bancario','bank card':'Carta bancaria','credit card':'Carta di credito','debit card':'Carta di debito','crypto':'Trasferimento di criptoattività','cryptocurrency':'Trasferimento di criptoattività','cash':'Contanti','manual':'Operazione manuale','bonus':'Bonus','welcome bonus':'Bonus di benvenuto','deposit bonus':'Bonus sul deposito','promo':'Bonus promozionale','promotion':'Bonus promozionale','cashback':'Cashback','compensation':'Compensazione','internal transfer':'Trasferimento interno','paypal':'PayPal','skrill':'Skrill','neteller':'Neteller' };
+  const moneyLike=value=>/^[-+]?[\d\s.,]+\s*[A-Z]{3,5}$/.test(String(value||'').trim())||/^[-+]?[\d\s.,]+$/.test(String(value||'').trim());
+  const methodText=value=>{const raw=String(value||'').trim();if(!raw)return '';return methodNames[normalize(raw)]||(moneyLike(raw)||raw.length>60?'':raw.charAt(0).toUpperCase()+raw.slice(1));};
   function parse(text,options={}){
     const type=options.type||'deposit';
     if(!['deposit','withdrawal'].includes(type))throw new Error('Выберите пополнения или выводы.');
@@ -49,7 +51,7 @@
         const next=lines[i+1];
         let followedByAmount=false;try{core.decimal(lines[i+2]);followedByAmount=true;}catch(_){}
         const known=catalog.findByName('all',next)||catalog.findBySymbol('all',next);
-        const method=/bank|card|wire|transfer|payment|wallet|manual|cash/i.test(next);
+        const method=/bank|card|wire|transfer|payment|wallet|manual|cash|bonus|promo/i.test(next);
         if(action(next)||known||(!method&&followedByAmount))starts.push(i);
       }
       if(!starts.length)throw new Error('Не найдены строки депозитов. Нужны ID, валюта, сумма, статус, клиент и Created.');
@@ -60,7 +62,7 @@
         const statusAt=lines.findIndex((line,i)=>i>unitAt+1&&i<createdAt&&knownStatus(line));
         if(statusAt<0)throw new Error(`ID ${lines[start]}: не найден известный статус Order status. Запись не импортирована.`);
         const clientLines=lines.slice(statusAt+1,createdAt);
-        records.push({id:lines[start],unit:lines[unitAt],amount:lines[unitAt+1],method:lines.slice(unitAt+2,statusAt).find(value=>methodNames[normalize(value)])||'',status:lines[statusAt],client:clientLines.length>1?clientLines.slice(0,-1).join(' '):clientLines[0]||'',created:lines[createdAt]});
+        records.push({id:lines[start],unit:lines[unitAt],amount:lines[unitAt+1],method:lines.slice(unitAt+2,statusAt).find(value=>methodNames[normalize(value)])||lines.slice(unitAt+2,statusAt).find(value=>methodText(value))||'',status:lines[statusAt],client:clientLines.length>1?clientLines.slice(0,-1).join(' '):clientLines[0]||'',created:lines[createdAt]});
       });
     }
     const transactions=[],skipped=[],seen=new Map(),clients=new Map(),totals=new Map(),statusCounts={approved:0,pending:0,failed:0,rejected:0,cancelled:0};
@@ -84,7 +86,7 @@
         skipped.push({id:row.id,reason:'duplicate'});continue;
       }
       seen.set(row.id,signature);clients.set(normalize(client),client);
-      transactions.push({date:stamp[1],type,amount,currency:unit,description:methodNames[normalize(row.method)]||'',reference:row.id,status,sourceReference:row.id,source:type==='deposit'?'crm-deposit':'crm-withdrawal',sourceClient:client,sourceCreated:row.created});
+      transactions.push({date:stamp[1],type,amount,currency:unit,description:methodText(row.method),reference:row.id,status,sourceReference:row.id,source:type==='deposit'?'crm-deposit':'crm-withdrawal',sourceClient:client,sourceCreated:row.created});
       statusCounts[status]++;
       if(status==='approved')totals.set(unit,(totals.get(unit)||0n)+core.toMoney(magnitude));
     }
