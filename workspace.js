@@ -8,13 +8,13 @@
  library.history=library.history||[];library.templates=library.templates||[];
  const id=()=>crypto.randomUUID(),clone=value=>JSON.parse(JSON.stringify(value));
  function notice(text,error=false){const box=$('library-message');box.hidden=false;box.textContent=text;box.classList.toggle('error',error);clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>box.hidden=true,9000);}
- function write(next){
+ function write(next,quiet){
   if(libraryReadError){notice('Библиотека повреждена. Сначала сохраните резервную копию или восстановите корректную.',true);return false;}
   try{
    const raw=localStorage.getItem(key),latest=raw?core.library(JSON.parse(raw)):{version:1,clients:[],drafts:[],history:[],templates:[]};
    const merged=core.mergeLibrary(library,next,latest);
    localStorage.setItem(key,JSON.stringify(merged));library=merged;return true;
-  }catch(_){notice('Не удалось сохранить: проверьте свободное место в хранилище браузера и резервную копию.',true);return false;}
+  }catch(_){if(!quiet)notice('Не удалось сохранить: проверьте свободное место в хранилище браузера и резервную копию.',true);return false;}
  }
  function syncLibrary(){
   try{const raw=localStorage.getItem(key);const latest=raw?core.library(JSON.parse(raw)):{version:1,clients:[],drafts:[],history:[],templates:[]};library={...latest,history:latest.history||[],templates:latest.templates||[]};libraryReadError=false;}
@@ -47,20 +47,32 @@
   if(next.drafts.length>1000){notice('Достигнут лимит в 1000 черновиков. Удалите ненужные.',true);return;}
   if(write(next)){setActive(type,draft.id);input.value=draft.name;$('draft-status-'+type).textContent='Сохранено · '+stamp(draft.updatedAt);renderDrafts();renderDocumentHub();if(!automatic)notice('Черновик сохранён. Дальнейшие изменения сохраняются автоматически.');}
  }
+ const CHECKPOINT='Перед переключением · ';
  function checkpoint(type){
   const data=current(type),next=clone(library);
-  const draft={id:id(),type,name:'Перед переключением · '+(data.clientName||data.title||names[type]),updatedAt:new Date().toISOString(),data,profile:type==='mail'?undefined:profile()};
-  if(next.drafts.length>=1000)throw new Error('Сначала освободите место в черновиках.');
-  next.drafts.push(draft);if(!write(next))throw new Error('Текущую работу сохранить не удалось.');
+  const draft={id:id(),type,name:CHECKPOINT+(data.clientName||data.title||names[type]),updatedAt:new Date().toISOString(),data,profile:type==='mail'?undefined:profile()};
+  // Keep only the latest automatic snapshots of this type so they never fill the browser storage.
+  const auto=next.drafts.filter(row=>row.type===type&&String(row.name).startsWith(CHECKPOINT)).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+  const drop=new Set(auto.slice(2).map(row=>row.id));
+  if(auto[0]&&JSON.stringify(auto[0].data)===JSON.stringify(data))return true;
+  next.drafts=next.drafts.filter(row=>!drop.has(row.id));
+  if(next.drafts.length>=1000)return false;
+  next.drafts.push(draft);
+  if(write(next,true))return true;
+  // Not enough space: retry keeping a single snapshot.
+  const slim=clone(library);slim.drafts=slim.drafts.filter(row=>!(row.type===type&&String(row.name).startsWith(CHECKPOINT)));slim.drafts.push(draft);
+  return write(slim,true);
  }
  function switchTo(type,data,savedProfile,draftId=''){
   try{
-   clearTimeout(autoTimer);checkpoint(type);flush();
+   clearTimeout(autoTimer);
+   if(!checkpoint(type)&&!confirm('Не хватает места, чтобы сохранить текущую работу в черновики. Открыть новый документ всё равно? Текущий несохранённый текст будет заменён.'))return;
+   flush();
    const before=core.capture(localStorage),next=clone(before);
    next.storage[stateKeys[type]]=clone(data);
    if(savedProfile&&type!=='mail')next.storage[stateKeys.editor]={...next.storage[stateKeys.editor],...Object.fromEntries(profileKeys.filter(key=>key in savedProfile).map(key=>[key,savedProfile[key]]))};
    core.restore(localStorage,next);setActive(type,draftId);switching=true;location.hash=type;location.reload();
-  }catch(error){notice(error.message||'Не удалось открыть документ.',true);}
+  }catch(error){notice(/quota/i.test(String(error&&error.name)+String(error&&error.message))?'Хранилище браузера переполнено. Удалите старые черновики «Перед переключением» (иконка карандаша вверху) и попробуйте снова.':(error.message||'Не удалось открыть документ.'),true);}
  }
  function renderDrafts(){
   const list=$('draft-list'),query=$('draft-search').value.trim().toLocaleLowerCase(),filter=$('draft-filter').value;list.replaceChildren();
