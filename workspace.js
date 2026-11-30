@@ -11,6 +11,7 @@
  function write(next,quiet){
   if(libraryReadError){notice('Библиотека повреждена. Сначала сохраните резервную копию или восстановите корректную.',true);return false;}
   try{
+   slimLibrary(next);
    const raw=localStorage.getItem(key),latest=raw?core.library(JSON.parse(raw)):{version:1,clients:[],drafts:[],history:[],templates:[]};
    const merged=core.mergeLibrary(library,next,latest);
    localStorage.setItem(key,JSON.stringify(merged));library=merged;return true;
@@ -24,6 +25,14 @@
  window.addEventListener('focus',()=>{syncLibrary();render();});
 
  function current(type){return type==='editor'?window.EstrattoDocument.getState():type==='account'?window.EstrattoAccountForm.get():window.EstrattoMailForm.get();}
+ // Large images/logos are kept once in the live editor state; saved copies point to it instead of duplicating megabytes.
+ const HEAVY=['signaturePhoto','signatureLogoData','logoUrl','parts','logoSvg','logoFills','logoParts'];
+ const isLive=value=>value==='@live'||(Array.isArray(value)&&value.length===1&&value[0]&&value[0].__live==='1')||(value&&typeof value==='object'&&!Array.isArray(value)&&value.__live==='1');
+ const liveMarker=value=>typeof value==='string'?'@live':Array.isArray(value)?[{__live:'1'}]:{__live:'1'};
+ function liveOf(type){try{return current(type)||{};}catch(_){return {};}}
+ function slimData(data,live){if(!data||typeof data!=='object')return;for(const field of HEAVY){const value=data[field];if(value===undefined||isLive(value))continue;const json=JSON.stringify(value);if(json.length>4000&&json===JSON.stringify(live[field]))data[field]=liveMarker(value);}}
+ function fillData(data,live){if(!data||typeof data!=='object')return data;for(const field of HEAVY)if(isLive(data[field])){if(live[field]!==undefined)data[field]=clone(live[field]);else delete data[field];}return data;}
+ function slimLibrary(next){const lives={editor:liveOf('editor'),account:liveOf('account'),mail:liveOf('mail')};for(const field of ['drafts','history','templates'])for(const row of next[field]||[]){slimData(row.data,lives[field==='templates'?'mail':row.type]||{});slimData(row.profile,lives.editor);}return next;}
  function profile(){const data=current('editor');return Object.fromEntries(profileKeys.filter(key=>key in data).map(key=>[key,data[key]]));}
  function flush(){for(const type of core.types)localStorage.setItem(stateKeys[type],JSON.stringify(current(type)));}
  function active(type){try{return sessionStorage.getItem('estratto-active-'+type)||'';}catch(_){return '';}}
@@ -54,20 +63,22 @@
   // Keep only the latest automatic snapshots of this type so they never fill the browser storage.
   const auto=next.drafts.filter(row=>row.type===type&&String(row.name).startsWith(CHECKPOINT)).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
   const drop=new Set(auto.slice(2).map(row=>row.id));
-  if(auto[0]&&JSON.stringify(auto[0].data)===JSON.stringify(data))return true;
+  const slim=clone(data);slimData(slim,liveOf(type));
+  if(auto[0]&&JSON.stringify(auto[0].data)===JSON.stringify(slim))return true;
   next.drafts=next.drafts.filter(row=>!drop.has(row.id));
   if(next.drafts.length>=1000)return false;
   next.drafts.push(draft);
   if(write(next,true))return true;
   // Not enough space: retry keeping a single snapshot.
-  const slim=clone(library);slim.drafts=slim.drafts.filter(row=>!(row.type===type&&String(row.name).startsWith(CHECKPOINT)));slim.drafts.push(draft);
-  return write(slim,true);
+  const lean=clone(library);lean.drafts=lean.drafts.filter(row=>!(row.type===type&&String(row.name).startsWith(CHECKPOINT)));lean.drafts.push(draft);
+  return write(lean,true);
  }
  function switchTo(type,data,savedProfile,draftId=''){
   try{
    clearTimeout(autoTimer);
    if(!checkpoint(type)&&!confirm('Не хватает места, чтобы сохранить текущую работу в черновики. Открыть новый документ всё равно? Текущий несохранённый текст будет заменён.'))return;
    flush();
+   data=fillData(clone(data),liveOf(type));if(savedProfile)savedProfile=fillData(clone(savedProfile),liveOf('editor'));
    const before=core.capture(localStorage),next=clone(before);
    next.storage[stateKeys[type]]=clone(data);
    if(savedProfile&&type!=='mail')next.storage[stateKeys.editor]={...next.storage[stateKeys.editor],...Object.fromEntries(profileKeys.filter(key=>key in savedProfile).map(key=>[key,savedProfile[key]]))};
@@ -210,4 +221,6 @@
  $('template-use-form').addEventListener('submit',event=>{event.preventDefault();if(!usingTemplate)return;try{const data=core.applyTemplate(usingTemplate.data,values());$('template-use-dialog').close();switchTo('mail',data);}catch(error){$('template-use-message').textContent=error.message;}});
  window.addEventListener('beforeunload',()=>{if(switching)return;for(const type of core.types)if(active(type))saveDraft(type,false,true);});
  render();
+ // Compact existing saved copies once the editors are loaded (frees browser storage).
+ setTimeout(()=>{if(libraryReadError)return;const before=JSON.stringify(library).length,next=slimLibrary(clone(library));if(JSON.stringify(next).length<before)write(next,true);},600);
 })();
