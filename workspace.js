@@ -110,6 +110,7 @@
  document.addEventListener('keydown',event=>{if(event.key==='Escape')document.querySelectorAll('.library-more[open]').forEach(menu=>{menu.open=false;menu.querySelector('summary').focus();});});
  $('draft-search').addEventListener('input',renderDrafts);$('draft-filter').addEventListener('change',renderDrafts);$('client-search').addEventListener('input',renderClients);
  function renderDocumentHub(){
+  if(!$('document-hub-recent'))return;
   $('document-hub-count').textContent=library.drafts.length;
   const list=$('document-hub-recent');list.replaceChildren();
   const rows=[...library.drafts].sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt))).slice(0,4);
