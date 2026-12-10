@@ -2,13 +2,17 @@
 'use strict';
 
 const CSS = `
-.tabs{display:inline-flex;gap:2px;margin-top:18px;padding:4px;border-radius:999px;background:#fff}
-.tabs button{min-height:38px;padding:8px 16px;border:0;border-radius:999px;background:transparent;color:var(--ink2);font-weight:500}
-.tabs button[aria-selected=true]{background:var(--blue);color:#fff;font-weight:600}
 .bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 14px}
-.bar h2{margin:0;font-size:20px;font-weight:500;letter-spacing:-.02em}.bar .sp{flex:1}
+.bar h2{margin:0;font-size:20px;font-weight:500;letter-spacing:-.02em}
+.bar.head{align-items:flex-end;margin:6px 0 18px}.bar.head h1{margin:0;font-size:clamp(32px,3vw,42px);font-weight:400;letter-spacing:-.035em;line-height:1.15}.bar.head .sub{margin:6px 0 0;color:var(--muted);font-size:13px}.bar .sp{flex:1}
 .search{min-height:40px;width:220px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font:400 13px Inter,sans-serif}
 .search:focus{outline:2px solid var(--blue);outline-offset:1px}
+.period{min-height:40px;padding:8px 36px 8px 16px;border:1px solid var(--line);border-radius:999px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238A93A3' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--ink);font:500 13px Inter,sans-serif;appearance:none;-webkit-appearance:none;cursor:pointer}
+.period:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.stat.total{background:var(--blue);color:#fff}.stat.total .l,.stat.total .n small,.stat.total .cur span{color:#dbe3ff}.stat.total .d-all{background:#fff}
+.agent-total{display:grid;grid-template-columns:1fr;margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--soft)}
+.agent-total .l{color:var(--blue);font-size:12px;font-weight:600}.agent-total b{margin-top:4px;font-size:24px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.agent-total b.usd{margin-top:0;font-size:16px;color:var(--ink2)}.agent-total small{margin-top:4px;color:var(--muted);font-size:12px}
 .pill.small{min-height:38px;padding:8px 14px;font-size:13px}.pill.ghost{background:#fff}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .stat{padding:16px 18px;border-radius:18px;background:#fff}
@@ -22,7 +26,7 @@ table{width:100%;border-collapse:collapse;min-width:760px}
 th{padding:12px 16px;background:#f7f8fa;color:var(--muted);font-size:11.5px;font-weight:500;text-align:left;white-space:nowrap}
 td{padding:11px 16px;border-top:1px solid #eef0f3;vertical-align:middle}
 td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}th.num{text-align:right}
-td.client{font-weight:500}td.date{color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+td.client{font-weight:500}td.num small.of{display:block;color:var(--muted);font-size:11px;font-weight:400}td.date{color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
 .chip{display:inline-block;margin:2px 4px 2px 0;padding:3px 9px;border-radius:999px;background:#f1f3f6;color:#2a2e36;font-size:12px;white-space:nowrap}
 .chip.none{background:#fff4de;color:#9a6200}
 .st{min-height:32px;padding:5px 30px 5px 12px;border:0;border-radius:999px;font:600 12.5px Inter,sans-serif;appearance:none;-webkit-appearance:none;cursor:pointer;background-repeat:no-repeat;background-position:right 10px center;background-size:10px}
@@ -42,7 +46,7 @@ td.client{font-weight:500}td.date{color:var(--ink2);white-space:nowrap;font-vari
 .arow{display:grid;grid-template-columns:1fr auto auto;gap:6px 12px;align-items:baseline;padding:10px 0;border-bottom:1px solid #eef0f3;font-variant-numeric:tabular-nums}
 .arow .k{display:flex;align-items:center;gap:7px;font-size:13px}.arow .c{color:var(--muted);font-size:12px}.arow .v{text-align:right;font-size:13px;font-weight:500;line-height:1.5}
 .note{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.55}
-.crumbs{display:flex;align-items:center;gap:8px;margin-top:18px}
+.crumbs{display:flex;align-items:center;gap:8px;margin-top:6px}
 dialog{width:min(480px,calc(100vw - 32px));padding:0;border:0;border-radius:22px;box-shadow:0 30px 80px rgba(16,24,40,.25)}dialog::backdrop{background:rgba(11,13,18,.4)}
 .dlg{padding:24px}.dlg h3{margin:0 0 16px;font-size:20px;font-weight:500;letter-spacing:-.02em}
 .dlg label{display:block;margin-bottom:12px;color:var(--ink2);font-size:12.5px;font-weight:500}
@@ -57,24 +61,23 @@ fieldset{margin:0 0 12px;padding:0;border:0}legend{margin-bottom:6px;color:var(-
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#0b0d12;color:#fff;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
 .foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:22px;color:var(--muted);font-size:12px}
 @media(max-width:980px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.agents{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{padding:12px 12px}.stat .n{font-size:22px}.stat .n small{display:none}.cur b{font-size:12px}.search{width:100%}.bar .sp{display:none}.dlg .two,.dlg .three{grid-template-columns:1fr}}
+@media(max-width:560px){.period{width:100%}.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{padding:12px 12px}.stat .n{font-size:22px}.stat .n small{display:none}.cur b{font-size:12px}.search{width:100%}.bar .sp{display:none}.dlg .two,.dlg .three{grid-template-columns:1fr}}
 `;
 
 const BODY = `
-<div class="tabs" role="tablist"><button type="button" role="tab" id="tab-all" aria-selected="true">Все переводы</button><button type="button" role="tab" id="tab-agents" aria-selected="false">Результаты агентов</button></div>
 <section id="view-all">
- <div class="bar"><h2 id="all-title">Все переводы</h2><span class="sp"></span><input class="search" id="q" type="search" placeholder="Поиск по клиенту" aria-label="Поиск по клиенту"><button type="button" class="pill blue small" id="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Добавить клиента</button></div>
+ <div class="bar head"><div><h1>Все переводы</h1><p class="sub">Переводы клиентов: суммы, агенты и статусы.</p></div><span class="sp"></span><select class="period" data-period aria-label="Период"></select><input class="search" id="q" type="search" placeholder="Поиск по клиенту" aria-label="Поиск по клиенту"><button type="button" class="pill blue small" id="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Добавить клиента</button></div>
  <div class="stats" id="stats"></div>
  <div class="tablewrap"><table><thead><tr><th>Клиент</th><th>Дата</th><th class="num">Сумма</th><th>Валюта</th><th>Агент</th><th>Статус</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
 </section>
 <section id="view-agents" hidden>
- <div class="bar"><h2>Результаты агентов</h2></div>
+ <div class="bar head"><div><h1>Результаты агентов</h1><p class="sub">Доля каждого агента по статусам, отдельно в EUR и USD.</p></div><span class="sp"></span><select class="period" data-period aria-label="Период"></select></div>
  <div class="agents" id="agents"></div>
- <p class="note">Если над переводом работали два агента, он учитывается в карточке каждого из них. В разделе «Все переводы» такой перевод считается один раз, поэтому общий итог может быть меньше суммы итогов по агентам.</p>
+ <p class="note">Если над переводом работали несколько агентов, сумма делится между ними поровну: при двух агентах каждому половина. Перевод виден в карточке каждого из них, а в разделе «Все переводы» считается один раз.</p>
 </section>
 <section id="view-agent" hidden>
  <div class="crumbs"><button type="button" class="pill ghost small" id="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Все агенты</button></div>
- <div class="bar"><h2 id="agent-title"></h2></div>
+ <div class="bar head"><div><h1 id="agent-title"></h1><p class="sub">Переводы агента. При нескольких агентах показана его доля.</p></div><span class="sp"></span><select class="period" data-period aria-label="Период"></select></div>
  <div class="stats" id="agent-stats"></div>
  <div class="tablewrap"><table><thead><tr><th>Клиент</th><th>Дата</th><th class="num">Сумма</th><th>Валюта</th><th>Агент</th><th>Статус</th><th></th></tr></thead><tbody id="agent-rows"></tbody></table></div>
 </section>
@@ -125,46 +128,78 @@ const SCRIPT = `(() => {
  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }
 
- function totals(list) {
+ // An agent's part of a transfer: the amount split equally between its agents (leftover cents go to the first ones).
+ function share(t, agent) {
+  if (!agent) return t.cents;
+  const names = AGENTS.filter(a => t.agents.includes(a)).concat(t.agents.filter(a => !AGENTS.includes(a)));
+  const n = names.length, i = names.indexOf(agent);
+  if (!n || i < 0) return 0;
+  const base = Math.floor(t.cents / n);
+  return base + (i < t.cents - base * n ? 1 : 0);
+ }
+ function totals(list, agent) {
   const out = { count: list.length };
   for (const s of ORDER) out[s] = { count: 0, EUR: 0, USD: 0 };
-  out.all = { EUR: 0, USD: 0 };
-  for (const t of list) { out[t.status].count++; out[t.status][t.currency] += t.cents; out.all[t.currency] += t.cents; }
+  out.all = { EUR: 0, USD: 0 }; out.net = { count: 0, EUR: 0, USD: 0 };
+  for (const t of list) {
+   const v = share(t, agent); out[t.status].count++; out[t.status][t.currency] += v; out.all[t.currency] += v;
+   if (t.status !== 'cancelled') { out.net.count++; out.net[t.currency] += v; }
+  }
   return out;
  }
  const curLines = o => '<div class="cur"><span>EUR</span><b>' + money(o.EUR, 'EUR') + '</b><span>USD</span><b>' + money(o.USD, 'USD') + '</b></div>';
- function statsHtml(list) {
-  const t = totals(list);
-  return '<div class="stat"><div class="l"><i class="dot d-all"></i>Всего переводов</div><div class="n">' + t.count + '</div>' + curLines(t.all) + '</div>' +
+ function statsHtml(list, agent) {
+  const t = totals(list, agent);
+  return '<div class="stat total"><div class="l"><i class="dot d-all"></i>Итого · ' + esc(periodLabel()) + '</div><div class="n">' + t.net.count + '<small>' + plural(t.net.count) + ' без отменённых</small></div>' + curLines(t.net) + '</div>' +
    ORDER.map(s => '<div class="stat"><div class="l"><i class="dot ' + DOT[s] + '"></i>' + STATUS[s] + '</div><div class="n">' + t[s].count + '<small>' + plural(t[s].count) + '</small></div>' + curLines(t[s]) + '</div>').join('');
  }
  function plural(n) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'перевод' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'перевода' : 'переводов'; }
  const sorted = list => [...list].sort((a, b) => b.date.localeCompare(a.date) || String(b.created).localeCompare(String(a.created)));
  const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
  const ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
- function rowsHtml(list) {
-  if (!list.length) return '<tr><td colspan="7" class="empty">Переводов пока нет. Нажмите «Добавить клиента».</td></tr>';
-  return sorted(list).map(t => '<tr data-id="' + esc(t.id) + '"><td class="client">' + esc(t.client) + '</td><td class="date">' + itDate(t.date) + '</td><td class="num">' + fmt(t.cents) + '</td><td>' + t.currency + '</td><td>' +
+ function rowsHtml(list, agent) {
+  if (!list.length) return '<tr><td colspan="7" class="empty">' + (data.transfers.length ? 'За выбранный период переводов нет.' : 'Переводов пока нет. Нажмите «Добавить клиента».') + '</td></tr>';
+  return sorted(list).map(t => '<tr data-id="' + esc(t.id) + '"><td class="client">' + esc(t.client) + '</td><td class="date">' + itDate(t.date) + '</td><td class="num">' + (agent && t.agents.length > 1 ? fmt(share(t, agent)) + '<small class="of">из ' + fmt(t.cents) + '</small>' : fmt(t.cents)) + '</td><td>' + t.currency + '</td><td>' +
    (t.agents.length ? t.agents.map(a => '<span class="chip">' + esc(a) + '</span>').join('') : '<span class="chip none">Без агента</span>') + '</td><td><select class="st st-' + t.status + '" data-status aria-label="Статус перевода ' + esc(t.client) + '">' +
    ORDER.map(s => '<option value="' + s + '"' + (s === t.status ? ' selected' : '') + '>' + STATUS[s] + '</option>').join('') + '</select></td><td><div class="rowact"><button type="button" class="ib" data-edit title="Изменить" aria-label="Изменить">' + ICON_EDIT + '</button><button type="button" class="ib del" data-del title="Удалить" aria-label="Удалить">' + ICON_DEL + '</button></div></td></tr>').join('');
  }
  function agentCard(name) {
-  const list = data.transfers.filter(t => t.agents.includes(name)), t = totals(list);
+  const list = data.transfers.filter(t => inPeriod(t) && t.agents.includes(name)), t = totals(list, name);
   const ini = name.split(' ').map(w => w[0]).join('');
   return '<article class="agent"><button type="button" class="agent-h" data-agent="' + esc(name) + '"><span class="av">' + esc(ini) + '</span><span><strong>' + esc(name) + '</strong><small>' + t.count + ' ' + plural(t.count) + '</small></span><span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>' +
+   '<div class="agent-total"><span class="l">Итого · ' + esc(periodLabel()) + '</span><b>' + money(t.net.EUR, 'EUR') + '</b><b class="usd">' + money(t.net.USD, 'USD') + '</b><small>' + t.net.count + ' ' + plural(t.net.count) + ' без отменённых</small></div>' +
    '<div class="agent-rows">' + ORDER.map(s => '<div class="arow"><span class="k"><i class="dot ' + DOT[s] + '"></i>' + STATUS[s] + '</span><span class="c">' + t[s].count + ' шт.</span><span class="v">' + money(t[s].EUR, 'EUR') + '<br>' + money(t[s].USD, 'USD') + '</span></div>').join('') + '</div></article>';
  }
+ // Period: one month (YYYY-MM) or '' for all time; shared by every section.
+ const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+ const nowMonth = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+ let period = nowMonth();
+ try { const saved = sessionStorage.getItem('estratto-admin-period'); if (saved !== null && /^(\d{4}-\d{2})?$/.test(saved)) period = saved; } catch (_) {}
+ const inPeriod = t => !period || t.date.slice(0, 7) === period;
+ const monthName = m => MONTHS[+m.slice(5, 7) - 1] + ' ' + m.slice(0, 4);
+ const periodLabel = () => period ? monthName(period).toLowerCase().replace(/^./, c => c.toUpperCase()) : 'за всё время';
+ function fillPeriods() {
+  const months = [...new Set([nowMonth(), period, ...data.transfers.map(t => t.date.slice(0, 7))].filter(Boolean))].sort().reverse();
+  const html = months.map(m => '<option value="' + m + '"' + (m === period ? ' selected' : '') + '>' + monthName(m) + '</option>').join('') + '<option value=""' + (period ? '' : ' selected') + '>За всё время</option>';
+  for (const sel of document.querySelectorAll('[data-period]')) sel.innerHTML = html;
+ }
+ document.addEventListener('change', e => {
+  const sel = e.target.closest('[data-period]'); if (!sel) return;
+  period = sel.value; try { sessionStorage.setItem('estratto-admin-period', period); } catch (_) {}
+  render();
+ });
  function render() {
+  fillPeriods();
   const q = $('q').value.trim().toLocaleLowerCase();
-  const list = q ? data.transfers.filter(t => t.client.toLocaleLowerCase().includes(q)) : data.transfers;
+  const list = data.transfers.filter(t => inPeriod(t) && (!q || t.client.toLocaleLowerCase().includes(q)));
   $('stats').innerHTML = statsHtml(list);
   $('rows').innerHTML = rowsHtml(list);
   $('agents').innerHTML = AGENTS.map(agentCard).join('');
   if (agentView) {
-   const al = data.transfers.filter(t => t.agents.includes(agentView));
+   const al = data.transfers.filter(t => inPeriod(t) && t.agents.includes(agentView));
    $('agent-title').textContent = agentView;
-   $('agent-stats').innerHTML = statsHtml(al);
-   $('agent-rows').innerHTML = rowsHtml(al);
+   $('agent-stats').innerHTML = statsHtml(al, agentView);
+   $('agent-rows').innerHTML = rowsHtml(al, agentView);
   }
  }
  function show(view) {

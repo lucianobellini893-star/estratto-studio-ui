@@ -115,23 +115,27 @@ function panelPage(session) {
   const untilText = pad(until.getUTCHours()) + ':' + pad(until.getUTCMinutes()) + ' UTC';
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Учёт платежей · Estratto Studio Admin</title>
 <style>${STYLE}
-header{position:sticky;top:0;display:flex;align-items:center;gap:16px;padding:16px 32px;background:rgba(236,238,241,.9);backdrop-filter:blur(12px)}
-.right{margin-left:auto;display:flex;align-items:center;gap:8px}.who{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border-radius:999px;background:#fff;font-weight:500}
-.av{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;font-weight:600}
-form{margin:0}main{max-width:1200px;margin:0 auto;padding:12px 32px 48px}
-h1{margin:8px 0 4px;font-size:clamp(32px,3vw,42px);font-weight:400;letter-spacing:-.035em}.sub{margin:0;color:var(--muted)}
-.box{margin-top:24px;padding:48px 24px;border-radius:22px;background:#fff;text-align:center}
-.box .ic{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:15px;background:var(--soft);color:var(--blue)}.box .ic svg{width:24px;height:24px}
-.box strong{display:block;margin-top:14px;font-size:16px;font-weight:600}.box p{max-width:420px;margin:6px auto 0;color:var(--muted);font-size:13px}
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:16px;min-height:76px;padding:14px 32px;background:rgba(236,238,241,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+header .logo{min-width:236px}
+.top-tabs{display:flex;gap:2px;margin:0 auto;padding:4px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04);overflow-x:auto;scrollbar-width:none}
+.top-tabs::-webkit-scrollbar{display:none}
+.top-tabs button{flex:none;min-height:38px;padding:8px 16px;border:0;border-radius:999px;background:transparent;color:var(--ink2);font:500 13px/20px Inter,sans-serif;white-space:nowrap}
+.top-tabs button:hover{background:#f5f6f8;color:var(--ink)}.top-tabs button[aria-selected=true]{background:var(--blue);color:#fff;font-weight:600}
+.right{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:236px}
+.icon-btn{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:#fff;color:var(--ink2);text-decoration:none}
+.icon-btn:hover{color:var(--blue);box-shadow:0 2px 8px rgba(16,24,40,.08)}.icon-btn svg{width:17px;height:17px}
+.av{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#c9dbf8;color:#1d2a44;font-size:12px;font-weight:600;border:2px solid var(--bg)}
+form{margin:0}main{max-width:1240px;margin:0 auto;padding:8px 32px 48px}
 .meta{margin-top:10px;color:var(--muted);font-size:12px}
 ${payments.CSS}
-@media(max-width:640px){header{padding:12px 16px}.logo i,.logo em{display:none}.who span:not(.av){display:none}.who{padding:5px}main{padding:8px 16px 32px}header .pill span{display:none}header .pill{padding:10px 12px}}
+@media(max-width:1100px){header{flex-wrap:wrap;row-gap:10px}header .logo,.right{min-width:0}.top-tabs{order:3;flex-basis:100%;margin:0}.right{margin-left:auto}}
+@media(max-width:640px){header{padding:10px 16px;min-height:0}.logo i,.logo em{display:none}main{padding:4px 16px 32px}.icon-btn,.av{width:34px;height:34px}.top-tabs button{flex:1;min-height:34px;padding:6px 12px;font-size:12.5px}}
 </style></head><body>
-<header>${LOGO}<div class="right"><a class="pill" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>На сайт</span></a>
-<div class="who"><span class="av">${esc(session.u.slice(0, 2).toUpperCase())}</span><span>${esc(session.u)}</span></div>
-<form method="post" action="/admin"><input type="hidden" name="action" value="logout"><button class="pill out" type="submit" aria-label="Выйти"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg><span>Выйти</span></button></form></div></header>
-<main><h1>Учёт платежей</h1><p class="sub">Переводы клиентов и результаты агентов.</p>
-${payments.BODY}
+<header>${LOGO}<nav class="top-tabs" role="tablist" aria-label="Разделы"><button type="button" role="tab" id="tab-all" aria-selected="true">Все переводы</button><button type="button" role="tab" id="tab-agents" aria-selected="false">Результаты агентов</button></nav>
+<div class="right"><a class="icon-btn" href="/" title="На сайт" aria-label="На сайт"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></a>
+<form method="post" action="/admin"><input type="hidden" name="action" value="logout"><button class="icon-btn" type="submit" title="Выйти" aria-label="Выйти"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg></button></form>
+<span class="av" title="${esc(session.u)}">${esc(session.u.slice(0, 2).toUpperCase())}</span></div></header>
+<main>${payments.BODY}
 <p class="meta">Вы вошли как ${esc(session.u)}. Сессия активна до ${untilText}.</p></main><script>${payments.SCRIPT}</script></body></html>`;
 }
 
