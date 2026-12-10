@@ -37,7 +37,7 @@ td.client{font-weight:500}td.num small.of{display:block;color:var(--muted);font-
 .rowact{display:flex;gap:4px;justify-content:flex-end}
 .ib{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:9px;background:transparent;color:var(--muted)}.ib:hover{background:#f1f3f6;color:var(--ink)}.ib.del:hover{background:#fcecee;color:#c33e47}.ib svg{width:16px;height:16px}
 .empty{padding:40px 20px;text-align:center;color:var(--muted)}
-.agents{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
 .agent{padding:20px;border-radius:20px;background:#fff}
 .agent-h{display:flex;align-items:center;gap:12px;width:100%;padding:0;border:0;background:transparent;text-align:left;color:var(--ink)}
 .agent-h .av{width:42px;height:42px;font-size:14px}.agent-h strong{display:block;font-size:16px;font-weight:600}.agent-h small{color:var(--muted);font-size:12.5px}
@@ -203,7 +203,7 @@ const SCRIPT = `(() => {
  }
  function agentCard(name) {
   const list = data.transfers.filter(t => inPeriod(t) && t.agents.includes(name)), t = totals(list, name);
-  const ini = name.split(' ').map(w => w[0]).join('');
+  const words = name.split(' ').filter(Boolean), ini = ((words[0] || '?')[0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase();
   return '<article class="agent"><button type="button" class="agent-h" data-agent="' + esc(name) + '"><span class="av">' + esc(ini) + '</span><span><strong>' + esc(name) + '</strong><small>' + t.count + ' ' + plural(t.count) + '</small></span><span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>' +
    '<div class="agent-total"><span class="l">Итого зачислено · ' + esc(periodLabel()) + '</span><b>' + money(t.credited.EUR, 'EUR') + '</b><b class="usd">' + money(t.credited.USD, 'USD') + '</b><small>' + t.credited.count + ' ' + plural(t.credited.count) + ' со статусом «Зачислено»</small></div>' +
    '<div class="agent-rows">' + ORDER.map(s => '<div class="arow"><span class="k"><i class="dot ' + DOT[s] + '"></i>' + STATUS[s] + '</span><span class="c">' + t[s].count + ' шт.</span><span class="v">' + money(t[s].EUR, 'EUR') + '<br>' + money(t[s].USD, 'USD') + '</span></div>').join('') + '</div></article>';

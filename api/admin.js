@@ -125,7 +125,7 @@ header .logo{min-width:236px}
 .icon-btn{display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:#fff;color:var(--ink2);text-decoration:none}
 .icon-btn:hover{color:var(--blue);box-shadow:0 2px 8px rgba(16,24,40,.08)}.icon-btn svg{width:17px;height:17px}
 .av{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#c9dbf8;color:#1d2a44;font-size:12px;font-weight:600;border:2px solid var(--bg)}
-form{margin:0}main{max-width:1240px;margin:0 auto;padding:8px 32px 48px}
+form{margin:0}main{padding:8px 32px 48px}
 .meta{margin-top:10px;color:var(--muted);font-size:12px}
 ${payments.CSS}
 @media(max-width:1100px){header{flex-wrap:wrap;row-gap:10px}header .logo,.right{min-width:0}.top-tabs{order:3;flex-basis:100%;margin:0}.right{margin-left:auto}}
