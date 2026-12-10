@@ -263,3 +263,8 @@ input[type=text]:focus, input[type=date]:focus, input[type=url]:focus, input[typ
 .md-r.muted svg, .md-r.saved svg { color: var(--muted); }
 .md-sep { height: 1px; margin: 5px 4px; background: var(--line); }
 #template-use-form .row[hidden], #template-use-form label[hidden] { display: none !important; }
+
+/* Admin entry in the top bar */
+a.icon-btn { text-decoration: none; }
+.admin-link:hover { color: var(--blue); }
+@media (max-width: 760px) { .account-avatar { display: none; } }

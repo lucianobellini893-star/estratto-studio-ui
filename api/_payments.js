@@ -1,0 +1,246 @@
+// "Учёт платежей" — admin-only UI served inside the protected panel. Not a route (underscore prefix).
+'use strict';
+
+const CSS = `
+.tabs{display:inline-flex;gap:2px;margin-top:18px;padding:4px;border-radius:999px;background:#fff}
+.tabs button{min-height:38px;padding:8px 16px;border:0;border-radius:999px;background:transparent;color:var(--ink2);font-weight:500}
+.tabs button[aria-selected=true]{background:var(--blue);color:#fff;font-weight:600}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:18px 0 14px}
+.bar h2{margin:0;font-size:20px;font-weight:500;letter-spacing:-.02em}.bar .sp{flex:1}
+.search{min-height:40px;width:220px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font:400 13px Inter,sans-serif}
+.search:focus{outline:2px solid var(--blue);outline-offset:1px}
+.pill.small{min-height:38px;padding:8px 14px;font-size:13px}.pill.ghost{background:#fff}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{padding:16px 18px;border-radius:18px;background:#fff}
+.stat .l{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}.d-cr{background:#1e9d5b}.d-se{background:var(--blue)}.d-ca{background:#d8323c}.d-all{background:#0b0d12}
+.stat .n{margin-top:6px;font-size:28px;font-weight:400;letter-spacing:-.03em;line-height:1.15}.stat .n small{margin-left:6px;color:var(--muted);font-size:13px;letter-spacing:0}
+.cur{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-top:10px;font-variant-numeric:tabular-nums}
+.cur span{color:var(--muted);font-size:12px}.cur b{font-weight:500;font-size:13.5px;text-align:right}
+.tablewrap{margin-top:14px;border-radius:20px;background:#fff;overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th{padding:12px 16px;background:#f7f8fa;color:var(--muted);font-size:11.5px;font-weight:500;text-align:left;white-space:nowrap}
+td{padding:11px 16px;border-top:1px solid #eef0f3;vertical-align:middle}
+td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}th.num{text-align:right}
+td.client{font-weight:500}td.date{color:var(--ink2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;margin:2px 4px 2px 0;padding:3px 9px;border-radius:999px;background:#f1f3f6;color:#2a2e36;font-size:12px;white-space:nowrap}
+.chip.none{background:#fff4de;color:#9a6200}
+.st{min-height:32px;padding:5px 30px 5px 12px;border:0;border-radius:999px;font:600 12.5px Inter,sans-serif;appearance:none;-webkit-appearance:none;cursor:pointer;background-repeat:no-repeat;background-position:right 10px center;background-size:10px}
+.st:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.st-credited{background-color:#e6f4ec;color:#1e7f4f;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e7f4f' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+.st-sent{background-color:#e8eeff;color:#2f5bff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232f5bff' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+.st-cancelled{background-color:#fcecee;color:#c33e47;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c33e47' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")}
+.rowact{display:flex;gap:4px;justify-content:flex-end}
+.ib{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:9px;background:transparent;color:var(--muted)}.ib:hover{background:#f1f3f6;color:var(--ink)}.ib.del:hover{background:#fcecee;color:#c33e47}.ib svg{width:16px;height:16px}
+.empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.agents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.agent{padding:20px;border-radius:20px;background:#fff}
+.agent-h{display:flex;align-items:center;gap:12px;width:100%;padding:0;border:0;background:transparent;text-align:left;color:var(--ink)}
+.agent-h .av{width:42px;height:42px;font-size:14px}.agent-h strong{display:block;font-size:16px;font-weight:600}.agent-h small{color:var(--muted);font-size:12.5px}
+.agent-h:hover strong{color:var(--blue)}.agent-h .go{margin-left:auto;color:var(--muted)}.agent-h .go svg{width:18px;height:18px}
+.agent-rows{margin-top:14px;border-top:1px solid #eef0f3}
+.arow{display:grid;grid-template-columns:1fr auto auto;gap:6px 12px;align-items:baseline;padding:10px 0;border-bottom:1px solid #eef0f3;font-variant-numeric:tabular-nums}
+.arow .k{display:flex;align-items:center;gap:7px;font-size:13px}.arow .c{color:var(--muted);font-size:12px}.arow .v{text-align:right;font-size:13px;font-weight:500;line-height:1.5}
+.note{margin:14px 0 0;color:var(--muted);font-size:12.5px;line-height:1.55}
+.crumbs{display:flex;align-items:center;gap:8px;margin-top:18px}
+dialog{width:min(480px,calc(100vw - 32px));padding:0;border:0;border-radius:22px;box-shadow:0 30px 80px rgba(16,24,40,.25)}dialog::backdrop{background:rgba(11,13,18,.4)}
+.dlg{padding:24px}.dlg h3{margin:0 0 16px;font-size:20px;font-weight:500;letter-spacing:-.02em}
+.dlg label{display:block;margin-bottom:12px;color:var(--ink2);font-size:12.5px;font-weight:500}
+.dlg input,.dlg select{display:block;width:100%;margin-top:6px;min-height:44px;padding:10px 12px;border:1px solid #d9dde4;border-radius:12px;background:#fafbfc;font:400 14px Inter,sans-serif;color:var(--ink)}
+.dlg input:focus,.dlg select:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px var(--soft);outline:none}
+.dlg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dlg .three{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+fieldset{margin:0 0 12px;padding:0;border:0}legend{margin-bottom:6px;color:var(--ink2);font-size:12.5px;font-weight:500}
+.checks{display:flex;flex-wrap:wrap;gap:6px}.checks label{display:inline-flex;align-items:center;gap:7px;margin:0;padding:8px 12px;border:1px solid #d9dde4;border-radius:999px;font-weight:500;color:var(--ink);cursor:pointer}
+.checks input{width:auto;min-height:0;margin:0;accent-color:var(--blue)}.checks label:has(input:checked){border-color:var(--blue);background:var(--soft);color:var(--blue)}
+.ferr{margin:0 0 12px;color:#c33e47;font-size:13px}
+.dlg .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:10px 16px;border-radius:12px;background:#0b0d12;color:#fff;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
+.foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:22px;color:var(--muted);font-size:12px}
+@media(max-width:980px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.agents{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{padding:12px 12px}.stat .n{font-size:22px}.stat .n small{display:none}.cur b{font-size:12px}.search{width:100%}.bar .sp{display:none}.dlg .two,.dlg .three{grid-template-columns:1fr}}
+`;
+
+const BODY = `
+<div class="tabs" role="tablist"><button type="button" role="tab" id="tab-all" aria-selected="true">Все переводы</button><button type="button" role="tab" id="tab-agents" aria-selected="false">Результаты агентов</button></div>
+<section id="view-all">
+ <div class="bar"><h2 id="all-title">Все переводы</h2><span class="sp"></span><input class="search" id="q" type="search" placeholder="Поиск по клиенту" aria-label="Поиск по клиенту"><button type="button" class="pill blue small" id="add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Добавить клиента</button></div>
+ <div class="stats" id="stats"></div>
+ <div class="tablewrap"><table><thead><tr><th>Клиент</th><th>Дата</th><th class="num">Сумма</th><th>Валюта</th><th>Агент</th><th>Статус</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<section id="view-agents" hidden>
+ <div class="bar"><h2>Результаты агентов</h2></div>
+ <div class="agents" id="agents"></div>
+ <p class="note">Если над переводом работали два агента, он учитывается в карточке каждого из них. В разделе «Все переводы» такой перевод считается один раз, поэтому общий итог может быть меньше суммы итогов по агентам.</p>
+</section>
+<section id="view-agent" hidden>
+ <div class="crumbs"><button type="button" class="pill ghost small" id="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Все агенты</button></div>
+ <div class="bar"><h2 id="agent-title"></h2></div>
+ <div class="stats" id="agent-stats"></div>
+ <div class="tablewrap"><table><thead><tr><th>Клиент</th><th>Дата</th><th class="num">Сумма</th><th>Валюта</th><th>Агент</th><th>Статус</th><th></th></tr></thead><tbody id="agent-rows"></tbody></table></div>
+</section>
+<div class="foot"><span>Записи хранятся в этом браузере.</span><button type="button" class="pill ghost small" id="export">Скачать копию (JSON)</button><label class="pill ghost small" for="import" style="cursor:pointer">Загрузить копию</label><input type="file" id="import" accept="application/json,.json" hidden></div>
+<dialog id="dlg"><form class="dlg" id="form" method="dialog" novalidate>
+ <h3 id="dlg-title">Новый перевод</h3>
+ <label>Имя клиента<input name="client" maxlength="120" required autocomplete="off"></label>
+ <div class="two"><label>Дата<input name="date" inputmode="numeric" placeholder="дд/мм/гггг" maxlength="10" required></label><label>Статус<select name="status"><option value="sent">Отправлено</option><option value="credited">Зачислено</option><option value="cancelled">Отменено</option></select></label></div>
+ <div class="three"><label>Сумма<input name="amount" inputmode="decimal" placeholder="Например 1.250,00" required></label><label>Валюта<select name="currency"><option>EUR</option><option>USD</option></select></label></div>
+ <fieldset><legend>Агенты</legend><div class="checks" id="agent-checks"></div></fieldset>
+ <p class="ferr" id="ferr" hidden></p>
+ <div class="acts"><button type="button" class="pill ghost" id="cancel">Отмена</button><button type="submit" class="pill blue" id="save">Сохранить</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status"></div>`;
+
+const SCRIPT = `(() => {
+ 'use strict';
+ const KEY = 'estratto-admin-payments.v1';
+ const AGENTS = ['Daniel Martone', 'Claudio Macari', 'Peter Novak'];
+ const STATUS = { credited: 'Зачислено', sent: 'Отправлено', cancelled: 'Отменено' };
+ const ORDER = ['credited', 'sent', 'cancelled'];
+ const DOT = { credited: 'd-cr', sent: 'd-se', cancelled: 'd-ca' };
+ const $ = id => document.getElementById(id);
+ let data = load(), editing = null, agentView = '';
+
+ function load() {
+  try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.transfers)) return { transfers: v.transfers.filter(valid) }; } catch (_) {}
+  return { transfers: [] };
+ }
+ function valid(t) { return t && typeof t.id === 'string' && typeof t.client === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(t.date) && Number.isInteger(t.cents) && t.cents > 0 && ['EUR', 'USD'].includes(t.currency) && STATUS[t.status] && Array.isArray(t.agents); }
+ function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch (_) { toast('Не удалось сохранить в браузере.'); return false; } }
+ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+ const fmt = cents => (cents / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+ const money = (cents, cur) => fmt(cents) + ' ' + (cur === 'EUR' ? '€' : '$');
+ const itDate = iso => iso.split('-').reverse().join('/');
+ function parseDate(v) { const m = /^(\\d{2})\\/(\\d{2})\\/(\\d{4})$/.exec(String(v).trim()); if (!m) return null; const d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])); return d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1 ? m[3] + '-' + m[2] + '-' + m[1] : null; }
+ function parseAmount(v) {
+  let s = String(v || '').replace(/[\\s\\u00a0'€$]/g, '').replace(/EUR|USD/gi, '');
+  if (!s || !/^[\\d.,]+$/.test(s)) return null;
+  const d = s.lastIndexOf('.'), c = s.lastIndexOf(',');
+  if (d >= 0 && c >= 0) { const dec = d > c ? '.' : ','; s = s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.'); }
+  else if (c >= 0) s = s.split(',').length > 2 ? s.split(',').join('') : s.replace(',', '.');
+  else if (d >= 0 && (s.split('.').length > 2 || /^\\d{1,3}\\.\\d{3}$/.test(s))) s = s.split('.').join('');
+  if (!/^\\d+(\\.\\d{1,2})?$/.test(s)) return null;
+  const cents = Math.round(Number(s) * 100);
+  return cents > 0 && cents < 1e13 ? cents : null;
+ }
+ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200); }
+
+ function totals(list) {
+  const out = { count: list.length };
+  for (const s of ORDER) out[s] = { count: 0, EUR: 0, USD: 0 };
+  out.all = { EUR: 0, USD: 0 };
+  for (const t of list) { out[t.status].count++; out[t.status][t.currency] += t.cents; out.all[t.currency] += t.cents; }
+  return out;
+ }
+ const curLines = o => '<div class="cur"><span>EUR</span><b>' + money(o.EUR, 'EUR') + '</b><span>USD</span><b>' + money(o.USD, 'USD') + '</b></div>';
+ function statsHtml(list) {
+  const t = totals(list);
+  return '<div class="stat"><div class="l"><i class="dot d-all"></i>Всего переводов</div><div class="n">' + t.count + '</div>' + curLines(t.all) + '</div>' +
+   ORDER.map(s => '<div class="stat"><div class="l"><i class="dot ' + DOT[s] + '"></i>' + STATUS[s] + '</div><div class="n">' + t[s].count + '<small>' + plural(t[s].count) + '</small></div>' + curLines(t[s]) + '</div>').join('');
+ }
+ function plural(n) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'перевод' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'перевода' : 'переводов'; }
+ const sorted = list => [...list].sort((a, b) => b.date.localeCompare(a.date) || String(b.created).localeCompare(String(a.created)));
+ const ICON_EDIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+ const ICON_DEL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+ function rowsHtml(list) {
+  if (!list.length) return '<tr><td colspan="7" class="empty">Переводов пока нет. Нажмите «Добавить клиента».</td></tr>';
+  return sorted(list).map(t => '<tr data-id="' + esc(t.id) + '"><td class="client">' + esc(t.client) + '</td><td class="date">' + itDate(t.date) + '</td><td class="num">' + fmt(t.cents) + '</td><td>' + t.currency + '</td><td>' +
+   (t.agents.length ? t.agents.map(a => '<span class="chip">' + esc(a) + '</span>').join('') : '<span class="chip none">Без агента</span>') + '</td><td><select class="st st-' + t.status + '" data-status aria-label="Статус перевода ' + esc(t.client) + '">' +
+   ORDER.map(s => '<option value="' + s + '"' + (s === t.status ? ' selected' : '') + '>' + STATUS[s] + '</option>').join('') + '</select></td><td><div class="rowact"><button type="button" class="ib" data-edit title="Изменить" aria-label="Изменить">' + ICON_EDIT + '</button><button type="button" class="ib del" data-del title="Удалить" aria-label="Удалить">' + ICON_DEL + '</button></div></td></tr>').join('');
+ }
+ function agentCard(name) {
+  const list = data.transfers.filter(t => t.agents.includes(name)), t = totals(list);
+  const ini = name.split(' ').map(w => w[0]).join('');
+  return '<article class="agent"><button type="button" class="agent-h" data-agent="' + esc(name) + '"><span class="av">' + esc(ini) + '</span><span><strong>' + esc(name) + '</strong><small>' + t.count + ' ' + plural(t.count) + '</small></span><span class="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span></button>' +
+   '<div class="agent-rows">' + ORDER.map(s => '<div class="arow"><span class="k"><i class="dot ' + DOT[s] + '"></i>' + STATUS[s] + '</span><span class="c">' + t[s].count + ' шт.</span><span class="v">' + money(t[s].EUR, 'EUR') + '<br>' + money(t[s].USD, 'USD') + '</span></div>').join('') + '</div></article>';
+ }
+ function render() {
+  const q = $('q').value.trim().toLocaleLowerCase();
+  const list = q ? data.transfers.filter(t => t.client.toLocaleLowerCase().includes(q)) : data.transfers;
+  $('stats').innerHTML = statsHtml(list);
+  $('rows').innerHTML = rowsHtml(list);
+  $('agents').innerHTML = AGENTS.map(agentCard).join('');
+  if (agentView) {
+   const al = data.transfers.filter(t => t.agents.includes(agentView));
+   $('agent-title').textContent = agentView;
+   $('agent-stats').innerHTML = statsHtml(al);
+   $('agent-rows').innerHTML = rowsHtml(al);
+  }
+ }
+ function show(view) {
+  $('view-all').hidden = view !== 'all'; $('view-agents').hidden = view !== 'agents'; $('view-agent').hidden = view !== 'agent';
+  $('tab-all').setAttribute('aria-selected', String(view === 'all')); $('tab-agents').setAttribute('aria-selected', String(view !== 'all'));
+  if (view !== 'agent') agentView = '';
+  render();
+ }
+ $('tab-all').onclick = () => show('all');
+ $('tab-agents').onclick = () => show('agents');
+ $('back').onclick = () => show('agents');
+ $('agents').addEventListener('click', e => { const b = e.target.closest('[data-agent]'); if (b) { agentView = b.dataset.agent; show('agent'); window.scrollTo(0, 0); } });
+ $('q').addEventListener('input', render);
+
+ // Inline status change, edit and delete (both tables share the same records).
+ for (const id of ['rows', 'agent-rows']) {
+  $(id).addEventListener('change', e => {
+   const sel = e.target.closest('[data-status]'); if (!sel) return;
+   const t = data.transfers.find(x => x.id === sel.closest('tr').dataset.id); if (!t) return;
+   t.status = sel.value; t.updated = new Date().toISOString(); save(); render(); toast('Статус: ' + STATUS[t.status]);
+  });
+  $(id).addEventListener('click', e => {
+   const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+   const t = data.transfers.find(x => x.id === tr.dataset.id); if (!t) return;
+   if (e.target.closest('[data-edit]')) openForm(t);
+   else if (e.target.closest('[data-del]') && confirm('Удалить перевод клиента ' + t.client + ' на ' + money(t.cents, t.currency) + '?')) { data.transfers = data.transfers.filter(x => x !== t); save(); render(); toast('Перевод удалён'); }
+  });
+ }
+
+ // Add / edit form
+ $('agent-checks').innerHTML = AGENTS.map(a => '<label><input type="checkbox" name="agents" value="' + esc(a) + '">' + esc(a) + '</label>').join('');
+ const form = $('form'), dlg = $('dlg');
+ function openForm(t) {
+  editing = t || null; form.reset(); $('ferr').hidden = true;
+  $('dlg-title').textContent = t ? 'Изменить перевод' : 'Новый перевод';
+  if (t) {
+   form.client.value = t.client; form.date.value = itDate(t.date); form.status.value = t.status; form.amount.value = fmt(t.cents).replace(/\\s/g, '.'); form.currency.value = t.currency;
+   for (const c of form.querySelectorAll('[name=agents]')) c.checked = t.agents.includes(c.value);
+  } else {
+   const n = new Date(); form.date.value = String(n.getDate()).padStart(2, '0') + '/' + String(n.getMonth() + 1).padStart(2, '0') + '/' + n.getFullYear();
+   if (agentView) for (const c of form.querySelectorAll('[name=agents]')) c.checked = c.value === agentView;
+  }
+  dlg.showModal(); form.client.focus();
+ }
+ $('add').onclick = () => openForm(null);
+ $('cancel').onclick = () => dlg.close();
+ form.date.addEventListener('input', () => { let v = form.date.value.replace(/\\D/g, '').slice(0, 8); if (v.length > 4) v = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4); else if (v.length > 2) v = v.slice(0, 2) + '/' + v.slice(2); form.date.value = v; });
+ form.addEventListener('submit', e => {
+  e.preventDefault();
+  const fail = (msg, el) => { $('ferr').textContent = msg; $('ferr').hidden = false; el && el.focus(); };
+  const client = form.client.value.trim().replace(/\\s+/g, ' ');
+  if (!client) return fail('Укажите имя клиента.', form.client);
+  const date = parseDate(form.date.value); if (!date) return fail('Дата в формате дд/мм/гггг, например 05/12/2026.', form.date);
+  const cents = parseAmount(form.amount.value); if (!cents) return fail('Укажите сумму больше нуля, например 1.250,00.', form.amount);
+  const agents = [...form.querySelectorAll('[name=agents]:checked')].map(c => c.value);
+  const rec = { client, date, cents, currency: form.currency.value, status: form.status.value, agents, updated: new Date().toISOString() };
+  if (editing) Object.assign(editing, rec); else data.transfers.push({ id: uid(), created: rec.updated, ...rec });
+  if (save()) { dlg.close(); render(); toast(editing ? 'Перевод обновлён' : 'Перевод добавлен'); }
+ });
+
+ // Backup
+ $('export').onclick = () => {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'uchet-platezhey-' + new Date().toISOString().slice(0, 10) + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+ };
+ $('import').addEventListener('change', async e => {
+  const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+  try {
+   const v = JSON.parse(await file.text()); const list = Array.isArray(v) ? v : v.transfers;
+   if (!Array.isArray(list) || !list.every(valid)) throw new Error();
+   if (!confirm('Заменить текущие записи (' + data.transfers.length + ') записями из файла (' + list.length + ')?')) return;
+   data = { transfers: list }; save(); render(); toast('Копия загружена');
+  } catch (_) { toast('Файл не подходит: нужна копия, скачанная из этой панели.'); }
+ });
+ window.addEventListener('storage', ev => { if (ev.key === KEY) { data = load(); render(); } });
+ render();
+})();`;
+
+module.exports = { CSS, BODY, SCRIPT };

@@ -1,0 +1,155 @@
+// Admin area: login form and protected panel at /admin (see the rewrite in vercel.json).
+// Credentials live only in Vercel environment variables ADMIN_LOGIN and ADMIN_PASSWORD;
+// they are never sent to the browser. A signed HttpOnly cookie keeps the session for 12 hours.
+'use strict';
+const crypto = require('crypto');
+const payments = require('./_payments.js');
+
+const COOKIE = 'es_admin';
+const SESSION_SECONDS = 12 * 60 * 60;
+
+function settings() {
+  const login = String(process.env.ADMIN_LOGIN || '').trim();
+  const password = String(process.env.ADMIN_PASSWORD || '');
+  return login && password ? { login, password } : null;
+}
+function key(cfg) { return crypto.createHash('sha256').update('estratto-admin|' + cfg.login + '|' + cfg.password).digest(); }
+function sign(cfg, payload) { return crypto.createHmac('sha256', key(cfg)).update(payload).digest('base64url'); }
+function same(a, b) {
+  const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(x, y);
+}
+function makeToken(cfg) {
+  const payload = Buffer.from(JSON.stringify({ u: cfg.login, e: Math.floor(Date.now() / 1000) + SESSION_SECONDS })).toString('base64url');
+  return payload + '.' + sign(cfg, payload);
+}
+function readToken(cfg, token) {
+  const [payload, mac] = String(token || '').split('.');
+  if (!payload || !mac || !same(mac, sign(cfg, payload))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return data && data.u === cfg.login && data.e > Date.now() / 1000 ? data : null;
+  } catch (_) { return null; }
+}
+function cookies(req) {
+  const out = {};
+  for (const part of String(req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+function readBody(req) {
+  if (req.body !== undefined) return Promise.resolve(typeof req.body === 'string' ? req.body : Buffer.isBuffer(req.body) ? req.body.toString('utf8') : new URLSearchParams(req.body).toString());
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', chunk => { data += chunk; if (data.length > 10000) { reject(new Error('too large')); req.destroy(); } });
+    req.on('end', () => resolve(data));
+    req.on('error', reject);
+  });
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function send(res, status, html, extra = {}) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; script-src 'unsafe-inline'");
+  for (const [k, v] of Object.entries(extra)) res.setHeader(k, v);
+  res.end(html);
+}
+function redirect(res, location, cookie) {
+  res.statusCode = 303;
+  res.setHeader('Location', location);
+  res.setHeader('Cache-Control', 'no-store');
+  if (cookie) res.setHeader('Set-Cookie', cookie);
+  res.end();
+}
+const cookieAttrs = secure => '; Path=/; HttpOnly; SameSite=Strict' + (secure ? '; Secure' : '');
+
+const LOGO = '<span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg><strong>estratto<span>studio</span></strong><i></i><em>Admin</em></span>';
+const STYLE = `@font-face{font-family:Inter;src:url(/fonts/Inter-Regular.ttf)}@font-face{font-family:Inter;font-weight:500;src:url(/fonts/Inter-Medium.ttf)}@font-face{font-family:Inter;font-weight:600;src:url(/fonts/Inter-SemiBold.ttf)}
+:root{--bg:#eceef1;--ink:#0b0d12;--ink2:#4a5263;--muted:#8a93a3;--line:#e6e8ee;--blue:#2f5bff;--blue2:#2149e6;--soft:#e8eeff}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}body{background:var(--bg);color:var(--ink);font:400 14px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.logo{display:inline-flex;align-items:center;gap:10px;color:#141822;white-space:nowrap}.logo svg{width:20px;height:20px}.logo strong{font-size:18px;font-weight:600;letter-spacing:-.8px}.logo strong span{font-weight:400}.logo i{width:1px;height:22px;background:#d3d8e2;margin:0 6px}.logo em{font-style:normal;font-size:12px;color:#8390a1}
+a{color:inherit}button{font:inherit;cursor:pointer}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:10px 18px;border:0;border-radius:999px;background:#fff;color:var(--ink);font-weight:500;text-decoration:none}
+.pill.blue{background:var(--blue);color:#fff;font-weight:600}.pill.blue:hover{background:var(--blue2)}.pill:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.pill svg{width:16px;height:16px}`;
+
+function loginPage({ error = '', notConfigured = false, login = '' } = {}) {
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Вход · Estratto Studio Admin</title>
+<style>${STYLE}
+.wrap{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px}
+.card{width:100%;max-width:400px;margin-top:28px;padding:32px 28px 28px;border-radius:22px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.04),0 20px 50px rgba(16,24,40,.06)}
+.badge{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:13px;background:var(--soft);color:var(--blue)}.badge svg{width:22px;height:22px}
+h1{margin:16px 0 4px;font-size:26px;font-weight:400;letter-spacing:-.03em}p.sub{margin:0 0 22px;color:var(--muted);font-size:13px}
+label{display:block;margin-bottom:14px;color:var(--ink2);font-size:12.5px;font-weight:500}
+.field{position:relative;margin-top:6px}input{width:100%;min-height:46px;padding:11px 14px;border:1px solid #d9dde4;border-radius:12px;background:#fafbfc;color:var(--ink);font:400 14px Inter,sans-serif}
+input:focus{border-color:var(--blue);background:#fff;box-shadow:0 0 0 3px var(--soft);outline:none}
+.field input[type=password],.field input.pw{padding-right:46px}
+.eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:transparent;color:var(--muted)}.eye:hover{color:var(--ink);background:#f1f3f6}.eye svg{width:18px;height:18px}
+.err{margin:0 0 14px;padding:10px 12px;border-radius:12px;background:#fcecee;color:#b4232c;font-size:13px}
+.note{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fff4de;color:#7a4d00;font-size:13px;line-height:1.55}.note code{font-size:12px;background:#fff;padding:1px 5px;border-radius:5px}
+.pill.blue{width:100%;margin-top:6px;min-height:46px}
+.back{display:inline-flex;align-items:center;gap:6px;margin-top:18px;color:var(--muted);font-size:13px;text-decoration:none}.back:hover{color:var(--ink)}.back svg{width:15px;height:15px}
+</style></head><body><main class="wrap">${LOGO}
+<div class="card"><span class="badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.5 4-1.2 7-5.1 7-9.5V6z"/><path d="M9.5 12.5 11 14l3.5-3.5"/></svg></span>
+<h1>Вход для администратора</h1><p class="sub">Введите логин и пароль, чтобы открыть админ-панель.</p>
+${notConfigured ? '<p class="note">Вход ещё не настроен. Добавьте в Vercel переменные окружения <code>ADMIN_LOGIN</code> и <code>ADMIN_PASSWORD</code> и сделайте Redeploy.</p>' : ''}
+${error ? `<p class="err" role="alert">${esc(error)}</p>` : ''}
+<form method="post" action="/admin" autocomplete="on">
+<label for="login">Логин<div class="field"><input id="login" name="login" type="text" autocomplete="username" required maxlength="120" value="${esc(login)}" ${login ? '' : 'autofocus'}></div></label>
+<label for="password">Пароль<div class="field"><input id="password" class="pw" name="password" type="password" autocomplete="current-password" required maxlength="200" ${login ? 'autofocus' : ''}><button type="button" class="eye" id="eye" aria-label="Показать пароль" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
+<input type="hidden" name="action" value="login">
+<button class="pill blue" type="submit"${notConfigured ? ' disabled' : ''}>Войти</button></form></div>
+<a class="back" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Вернуться на сайт</a></main>
+<script>document.getElementById('eye').addEventListener('click',function(){var i=document.getElementById('password'),s=i.type==='password';i.type=s?'text':'password';this.setAttribute('aria-pressed',String(s));this.setAttribute('aria-label',s?'Скрыть пароль':'Показать пароль');i.focus();});</script>
+</body></html>`;
+}
+
+function panelPage(session) {
+  const until = new Date(session.e * 1000);
+  const pad = n => String(n).padStart(2, '0');
+  const untilText = pad(until.getUTCHours()) + ':' + pad(until.getUTCMinutes()) + ' UTC';
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Учёт платежей · Estratto Studio Admin</title>
+<style>${STYLE}
+header{position:sticky;top:0;display:flex;align-items:center;gap:16px;padding:16px 32px;background:rgba(236,238,241,.9);backdrop-filter:blur(12px)}
+.right{margin-left:auto;display:flex;align-items:center;gap:8px}.who{display:flex;align-items:center;gap:10px;padding:5px 14px 5px 5px;border-radius:999px;background:#fff;font-weight:500}
+.av{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;font-weight:600}
+form{margin:0}main{max-width:1200px;margin:0 auto;padding:12px 32px 48px}
+h1{margin:8px 0 4px;font-size:clamp(32px,3vw,42px);font-weight:400;letter-spacing:-.035em}.sub{margin:0;color:var(--muted)}
+.box{margin-top:24px;padding:48px 24px;border-radius:22px;background:#fff;text-align:center}
+.box .ic{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:15px;background:var(--soft);color:var(--blue)}.box .ic svg{width:24px;height:24px}
+.box strong{display:block;margin-top:14px;font-size:16px;font-weight:600}.box p{max-width:420px;margin:6px auto 0;color:var(--muted);font-size:13px}
+.meta{margin-top:10px;color:var(--muted);font-size:12px}
+${payments.CSS}
+@media(max-width:640px){header{padding:12px 16px}.logo i,.logo em{display:none}.who span:not(.av){display:none}.who{padding:5px}main{padding:8px 16px 32px}header .pill span{display:none}header .pill{padding:10px 12px}}
+</style></head><body>
+<header>${LOGO}<div class="right"><a class="pill" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>На сайт</span></a>
+<div class="who"><span class="av">${esc(session.u.slice(0, 2).toUpperCase())}</span><span>${esc(session.u)}</span></div>
+<form method="post" action="/admin"><input type="hidden" name="action" value="logout"><button class="pill out" type="submit" aria-label="Выйти"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></svg><span>Выйти</span></button></form></div></header>
+<main><h1>Учёт платежей</h1><p class="sub">Переводы клиентов и результаты агентов.</p>
+${payments.BODY}
+<p class="meta">Вы вошли как ${esc(session.u)}. Сессия активна до ${untilText}.</p></main><script>${payments.SCRIPT}</script></body></html>`;
+}
+
+module.exports = async function handler(req, res) {
+  const cfg = settings();
+  const secure = String(req.headers['x-forwarded-proto'] || '').includes('https') || process.env.VERCEL === '1';
+  if (req.method === 'POST') {
+    let form;
+    try { form = new URLSearchParams(await readBody(req)); } catch (_) { return send(res, 413, loginPage({ error: 'Слишком большой запрос.' })); }
+    if (form.get('action') === 'logout') return redirect(res, '/admin', COOKIE + '=; Max-Age=0' + cookieAttrs(secure));
+    if (!cfg) return send(res, 503, loginPage({ notConfigured: true }));
+    const login = String(form.get('login') || '').trim(), password = String(form.get('password') || '');
+    const ok = same(login, cfg.login) & same(password, cfg.password);
+    if (!ok) { await wait(700); return send(res, 401, loginPage({ error: 'Неверный логин или пароль.', login })); }
+    return redirect(res, '/admin', COOKIE + '=' + makeToken(cfg) + '; Max-Age=' + SESSION_SECONDS + cookieAttrs(secure));
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; res.setHeader('Allow', 'GET, POST'); return res.end(); }
+  if (!cfg) return send(res, 200, loginPage({ notConfigured: true }));
+  const session = readToken(cfg, cookies(req)[COOKIE]);
+  return send(res, 200, session ? panelPage(session) : loginPage());
+};
