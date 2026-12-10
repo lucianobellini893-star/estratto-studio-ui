@@ -101,14 +101,42 @@ const SCRIPT = `(() => {
  const ORDER = ['credited', 'sent', 'cancelled'];
  const DOT = { credited: 'd-cr', sent: 'd-se', cancelled: 'd-ca' };
  const $ = id => document.getElementById(id);
- let data = load(), editing = null, agentView = '';
-
- function load() {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && Array.isArray(v.transfers)) return { transfers: v.transfers.filter(valid) }; } catch (_) {}
-  return { transfers: [] };
+ let data = { transfers: [] }, editing = null, agentView = '', ready = false;
+ // Records live in IndexedDB (own space, not shared with the documents site's localStorage, which can be full).
+ const DB = 'estratto-admin', STORE = 'kv';
+ let dbp = null;
+ function db() {
+  if (!dbp) dbp = new Promise((res, rej) => { const q = indexedDB.open(DB, 1); q.onupgradeneeded = () => q.result.createObjectStore(STORE); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }).catch(e => { dbp = null; throw e; });
+  return dbp;
+ }
+ function idb(mode, fn) { return db().then(d => new Promise((res, rej) => { const t = d.transaction(STORE, mode), s = t.objectStore(STORE); let out; const q = fn(s); if (q) q.onsuccess = () => { out = q.result; }; t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('abort')); })); }
+ const clean = v => v && Array.isArray(v.transfers) ? { transfers: v.transfers.filter(valid) } : null;
+ async function load() {
+  let v = null;
+  try { v = clean(await idb('readonly', s => s.get('payments'))); } catch (_) {}
+  let legacy = null;
+  try { legacy = clean(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (_) {}
+  if (!v && legacy) { v = legacy; try { await idb('readwrite', s => s.put(v, 'payments')); } catch (_) {} }
+  if (v && legacy) { try { localStorage.removeItem(KEY); } catch (_) {} }
+  return v || { transfers: [] };
  }
  function valid(t) { return t && typeof t.id === 'string' && typeof t.client === 'string' && /^\\d{4}-\\d{2}-\\d{2}$/.test(t.date) && Number.isInteger(t.cents) && t.cents > 0 && ['EUR', 'USD'].includes(t.currency) && STATUS[t.status] && Array.isArray(t.agents); }
- function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch (_) { toast('Не удалось сохранить в браузере.'); return false; } }
+ const channel = 'BroadcastChannel' in window ? new BroadcastChannel('estratto-admin-payments') : null;
+ // Apply a change, store it, and roll back if storing fails — so nothing unsaved ever shows up.
+ async function commit(change, okMsg) {
+  if (!ready) return false;
+  const before = JSON.stringify(data);
+  change();
+  try { await idb('readwrite', s => s.put(JSON.parse(JSON.stringify(data)), 'payments')); }
+  catch (_) {
+   data = JSON.parse(before); render();
+   toast('Не удалось сохранить: браузер не дал доступ к хранилищу. Изменение отменено.');
+   return false;
+  }
+  if (channel) channel.postMessage('changed');
+  render(); if (okMsg) toast(okMsg);
+  return true;
+ }
  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
  const fmt = cents => (cents / 100).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
  const money = (cents, cur) => fmt(cents) + ' ' + (cur === 'EUR' ? '€' : '$');
@@ -121,7 +149,7 @@ const SCRIPT = `(() => {
   if (d >= 0 && c >= 0) { const dec = d > c ? '.' : ','; s = s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.'); }
   else if (c >= 0) s = s.split(',').length > 2 ? s.split(',').join('') : s.replace(',', '.');
   else if (d >= 0 && (s.split('.').length > 2 || /^\\d{1,3}\\.\\d{3}$/.test(s))) s = s.split('.').join('');
-  if (!/^\\d+(\\.\\d{1,2})?$/.test(s)) return null;
+  if (!/^\\d+(\\.\\d+)?$/.test(s)) return null;
   const cents = Math.round(Number(s) * 100);
   return cents > 0 && cents < 1e13 ? cents : null;
  }
@@ -219,13 +247,14 @@ const SCRIPT = `(() => {
   $(id).addEventListener('change', e => {
    const sel = e.target.closest('[data-status]'); if (!sel) return;
    const t = data.transfers.find(x => x.id === sel.closest('tr').dataset.id); if (!t) return;
-   t.status = sel.value; t.updated = new Date().toISOString(); save(); render(); toast('Статус: ' + STATUS[t.status]);
+   const value = sel.value;
+   commit(() => { const x = data.transfers.find(y => y.id === t.id); if (x) { x.status = value; x.updated = new Date().toISOString(); } }, 'Статус: ' + STATUS[value]);
   });
   $(id).addEventListener('click', e => {
    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
    const t = data.transfers.find(x => x.id === tr.dataset.id); if (!t) return;
    if (e.target.closest('[data-edit]')) openForm(t);
-   else if (e.target.closest('[data-del]') && confirm('Удалить перевод клиента ' + t.client + ' на ' + money(t.cents, t.currency) + '?')) { data.transfers = data.transfers.filter(x => x !== t); save(); render(); toast('Перевод удалён'); }
+   else if (e.target.closest('[data-del]') && confirm('Удалить перевод клиента ' + t.client + ' на ' + money(t.cents, t.currency) + '?')) commit(() => { data.transfers = data.transfers.filter(x => x.id !== t.id); }, 'Перевод удалён');
   });
  }
 
@@ -253,11 +282,13 @@ const SCRIPT = `(() => {
   const client = form.client.value.trim().replace(/\\s+/g, ' ');
   if (!client) return fail('Укажите имя клиента.', form.client);
   const date = parseDate(form.date.value); if (!date) return fail('Дата в формате дд/мм/гггг, например 05/12/2026.', form.date);
-  const cents = parseAmount(form.amount.value); if (!cents) return fail('Укажите сумму больше нуля, например 1.250,00.', form.amount);
+  const cents = parseAmount(form.amount.value); if (!cents) return fail('Не понял сумму «' + form.amount.value.trim() + '». Введите только число, например 8000 или 1.250,50.', form.amount);
   const agents = [...form.querySelectorAll('[name=agents]:checked')].map(c => c.value);
   const rec = { client, date, cents, currency: form.currency.value, status: form.status.value, agents, updated: new Date().toISOString() };
-  if (editing) Object.assign(editing, rec); else data.transfers.push({ id: uid(), created: rec.updated, ...rec });
-  if (save()) { dlg.close(); render(); toast(editing ? 'Перевод обновлён' : 'Перевод добавлен'); }
+  const editId = editing ? editing.id : null;
+  $('save').disabled = true;
+  commit(() => { if (editId) { const x = data.transfers.find(y => y.id === editId); if (x) Object.assign(x, rec); } else data.transfers.push({ id: uid(), created: rec.updated, ...rec }); }, editId ? 'Перевод обновлён' : 'Перевод добавлен')
+   .then(ok => { $('save').disabled = false; if (ok) dlg.close(); });
  });
 
  // Backup
@@ -271,11 +302,12 @@ const SCRIPT = `(() => {
    const v = JSON.parse(await file.text()); const list = Array.isArray(v) ? v : v.transfers;
    if (!Array.isArray(list) || !list.every(valid)) throw new Error();
    if (!confirm('Заменить текущие записи (' + data.transfers.length + ') записями из файла (' + list.length + ')?')) return;
-   data = { transfers: list }; save(); render(); toast('Копия загружена');
+   await commit(() => { data = { transfers: list }; }, 'Копия загружена');
   } catch (_) { toast('Файл не подходит: нужна копия, скачанная из этой панели.'); }
  });
- window.addEventListener('storage', ev => { if (ev.key === KEY) { data = load(); render(); } });
+ if (channel) channel.onmessage = () => load().then(v => { data = v; render(); });
  render();
+ load().then(v => { data = v; ready = true; render(); }).catch(() => { ready = true; render(); toast('Хранилище браузера недоступно.'); });
 })();`;
 
 module.exports = { CSS, BODY, SCRIPT };
