@@ -2,6 +2,24 @@
   "cleanUrls": true,
   "headers": [
     {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/login",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
       "source": "/admin",
       "headers": [
         {
@@ -50,6 +68,10 @@
     {
       "source": "/admin",
       "destination": "/api/admin"
+    },
+    {
+      "source": "/login",
+      "destination": "/api/login"
     }
   ]
 }

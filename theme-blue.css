@@ -268,3 +268,5 @@ input[type=text]:focus, input[type=date]:focus, input[type=url]:focus, input[typ
 a.icon-btn { text-decoration: none; }
 .admin-link:hover { color: var(--blue); }
 @media (max-width: 760px) { .account-avatar { display: none; } }
+.logout-form { margin: 0; display: contents; }
+.logout-form[hidden], .admin-link[hidden] { display: none !important; }

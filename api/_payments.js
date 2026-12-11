@@ -38,6 +38,9 @@ td.client{font-weight:500}td.num small.of{display:block;color:var(--muted);font-
 .ib{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:9px;background:transparent;color:var(--muted)}.ib:hover{background:#f1f3f6;color:var(--ink)}.ib.del:hover{background:#fcecee;color:#c33e47}.ib svg{width:16px;height:16px}
 .empty{padding:40px 20px;text-align:center;color:var(--muted)}
 .dlg [hidden]{display:none!important}
+.box-note{margin:0 0 14px;padding:14px 16px;border-radius:14px;font-size:13px;line-height:1.55}.box-note.warn{background:#fff4de;color:#7a4d00}.box-note[hidden]{display:none}
+.pwbox{display:grid;grid-template-columns:auto 1fr;gap:8px 14px;align-items:baseline;margin-bottom:14px;padding:14px 16px;border-radius:14px;background:var(--soft)}.pwbox span{color:var(--muted);font-size:12.5px}.pwbox b{font-size:16px;font-weight:600;letter-spacing:.02em;user-select:all;word-break:break-all}
+.muted{color:var(--muted)}
 .agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
 .agent{padding:20px;border-radius:20px;background:#fff}
 .agent-h{display:flex;align-items:center;gap:12px;width:100%;padding:0;border:0;background:transparent;text-align:left;color:var(--ink)}
@@ -94,6 +97,14 @@ const BODY = `
  <div class="stats" id="lead-agent-stats"></div>
  <div class="tablewrap"><table><thead><tr><th>Клиент</th><th>Дата</th><th>Статус</th><th class="num">Сумма открытия</th><th>Валюта</th><th></th></tr></thead><tbody id="lead-rows"></tbody></table></div>
 </section>
+<section id="view-access" hidden>
+ <div class="bar head"><div><h1>Доступы</h1><p class="sub">Логины агентов для сайта с документами. Каждый агент видит только свои черновики и документы.</p></div><span class="sp"></span><button type="button" class="pill blue small" id="add-access"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Создать доступ</button></div>
+ <div class="box-note warn" id="access-off" hidden><b>Хранилище аккаунтов не подключено.</b> Чтобы создавать доступы агентам, в Vercel нужно подключить хранилище Blob к проекту (Storage → Create → Blob, режим Private) и сделать Redeploy.</div>
+ <div id="access-main">
+  <div class="tablewrap"><table><thead><tr><th>Логин</th><th>Агент</th><th>Доступ</th><th>Создан</th><th></th></tr></thead><tbody id="access-rows"></tbody></table></div>
+  <p class="note">Агент входит на сайт по адресу <b>/login</b>. Пароль показывается один раз при создании — передайте его агенту. Если пароль забыт, нажмите «Новый пароль». «Отключён» — агент сразу теряет доступ, его данные остаются в его браузере.</p>
+ </div>
+</section>
 <div class="foot"><span>Записи хранятся в этом браузере.</span><button type="button" class="pill ghost small" id="export">Скачать копию (JSON)</button><label class="pill ghost small" for="import" style="cursor:pointer">Загрузить копию</label><input type="file" id="import" accept="application/json,.json" hidden></div>
 <dialog id="dlg"><form class="dlg" id="form" method="dialog" novalidate>
  <h3 id="dlg-title">Новый перевод</h3>
@@ -119,6 +130,20 @@ const BODY = `
  <p class="ferr" id="lerr" hidden></p>
  <div class="acts"><button type="button" class="pill ghost" id="lead-cancel">Отмена</button><button type="submit" class="pill blue">Сохранить</button></div>
 </form></dialog>
+<dialog id="acc-dlg"><form class="dlg" id="acc-form" method="dialog" novalidate>
+ <h3>Новый доступ для агента</h3>
+ <label>Агент<select name="name"></select></label>
+ <label>Логин<input name="login" maxlength="40" required autocomplete="off" placeholder="например marco.bianchi"></label>
+ <label>Пароль<input name="password" maxlength="100" autocomplete="new-password" placeholder="Оставьте пустым — сгенерируется надёжный"></label>
+ <p class="ferr" id="cerr" hidden></p>
+ <div class="acts"><button type="button" class="pill ghost" id="acc-cancel">Отмена</button><button type="submit" class="pill blue">Создать</button></div>
+</form></dialog>
+<dialog id="pw-dlg"><div class="dlg">
+ <h3 id="pw-title">Доступ создан</h3>
+ <p class="sub" style="margin:0 0 12px">Передайте агенту эти данные. Пароль больше нигде не показывается.</p>
+ <div class="pwbox"><span>Логин</span><b id="pw-login"></b><span>Пароль</span><b id="pw-value"></b></div>
+ <div class="acts"><button type="button" class="pill ghost" id="pw-copy">Скопировать</button><button type="button" class="pill blue" id="pw-close">Готово</button></div>
+</div></dialog>
 <div class="toast" id="toast" role="status"></div>`;
 
 const SCRIPT = `(() => {
@@ -265,7 +290,9 @@ const SCRIPT = `(() => {
   renderLeads();
  }
  function show(view) {
-  for (const [id, v] of [['view-all', 'all'], ['view-agents', 'agents'], ['view-agent', 'agent'], ['view-clients', 'clients'], ['view-clients-agent', 'clients-agent']]) $(id).hidden = view !== v;
+  for (const [id, v] of [['view-all', 'all'], ['view-agents', 'agents'], ['view-agent', 'agent'], ['view-clients', 'clients'], ['view-clients-agent', 'clients-agent'], ['view-access', 'access']]) $(id).hidden = view !== v;
+  $('tab-access').setAttribute('aria-selected', String(view === 'access'));
+  if (view === 'access') loadAccess();
   $('tab-all').setAttribute('aria-selected', String(view === 'all'));
   $('tab-agents').setAttribute('aria-selected', String(view === 'agents' || view === 'agent'));
   $('tab-clients').setAttribute('aria-selected', String(view === 'clients' || view === 'clients-agent'));
@@ -276,6 +303,7 @@ const SCRIPT = `(() => {
  $('tab-all').onclick = () => show('all');
  $('tab-agents').onclick = () => show('agents');
  $('tab-clients').onclick = () => show('clients');
+ $('tab-access').onclick = () => show('access');
  $('back').onclick = () => show('agents');
  $('agents').addEventListener('click', e => { const b = e.target.closest('[data-agent]'); if (b) { agentView = b.dataset.agent; show('agent'); window.scrollTo(0, 0); } });
  $('q').addEventListener('input', render);
@@ -483,6 +511,83 @@ const SCRIPT = `(() => {
    if (editId) { const i = data.leads.findIndex(y => y.id === editId); if (i >= 0) data.leads[i] = { id: editId, created: data.leads[i].created, ...rec }; }
    else data.leads.push({ id: uid(), created: rec.updated, ...rec });
   }, editId ? 'Клиент обновлён' : 'Клиент добавлен').then(ok => { if (ok) ldlg.close(); });
+ });
+ // ---------- Section "Доступы": logins for agents to the document site (stored on the server) ----------
+ let accounts = [], accessLoaded = false, accessConfigured = true;
+ async function api(body) {
+  const r = await fetch('/admin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(body) });
+  let j = {}; try { j = await r.json(); } catch (_) {}
+  if (!r.ok) throw new Error(j.error || ('Ошибка ' + r.status));
+  return j;
+ }
+ function stamp(iso) { if (!iso) return '—'; const d = new Date(iso); return isNaN(d) ? '—' : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); }
+ function renderAccess() {
+  $('access-off').hidden = accessConfigured;
+  $('access-main').hidden = !accessConfigured;
+  const rows = $('access-rows');
+  if (!accessLoaded) { rows.innerHTML = '<tr><td colspan="5" class="empty">Загрузка…</td></tr>'; return; }
+  if (!accounts.length) { rows.innerHTML = '<tr><td colspan="5" class="empty">Доступов пока нет. Нажмите «Создать доступ».</td></tr>'; return; }
+  rows.innerHTML = accounts.slice().sort((a, b) => a.login.localeCompare(b.login)).map(a => '<tr data-login="' + esc(a.login) + '"><td class="client">' + esc(a.login) + '</td><td>' + (a.name ? '<span class="chip">' + esc(a.name) + '</span>' : '<span class="muted">—</span>') + '</td>' +
+   '<td><select class="st ' + (a.active ? 'st-credited' : 'st-cancelled') + '" data-acc-active aria-label="Доступ"><option value="1"' + (a.active ? ' selected' : '') + '>Активен</option><option value="0"' + (a.active ? '' : ' selected') + '>Отключён</option></select></td>' +
+   '<td class="date">' + stamp(a.created) + '</td>' +
+   '<td><div class="rowact"><button type="button" class="pill ghost small" data-acc-reset>Новый пароль</button><button type="button" class="ib del" data-acc-del title="Удалить доступ" aria-label="Удалить доступ">' + ICON_DEL + '</button></div></td></tr>').join('');
+ }
+ async function loadAccess() {
+  try { const j = await api({ action: 'list' }); accessConfigured = j.configured !== false; accounts = j.accounts || []; }
+  catch (e) { toast(e.message); }
+  accessLoaded = true; renderAccess();
+ }
+ function showPassword(login, password, title) {
+  $('pw-title').textContent = title;
+  $('pw-login').textContent = login; $('pw-value').textContent = password;
+  $('pw-dlg').showModal();
+ }
+ $('pw-copy').onclick = () => {
+  const text = 'Сайт: ' + location.origin + '/login' + String.fromCharCode(10) + 'Логин: ' + $('pw-login').textContent + String.fromCharCode(10) + 'Пароль: ' + $('pw-value').textContent;
+  (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast('Скопировано'), () => toast('Выделите и скопируйте вручную'));
+ };
+ $('pw-close').onclick = () => $('pw-dlg').close();
+ const cdlg = $('acc-dlg'), cform = $('acc-form');
+ const translit = s => { const m = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'c', ч: 'ch', ш: 'sh', щ: 'sch', ы: 'y', э: 'e', ю: 'yu', я: 'ya' }; return s.toLowerCase().split('').map(c => m[c] !== undefined ? m[c] : c).join(''); };
+ const suggestLogin = name => { const w = translit(name).split(' ').filter(Boolean); if (!w.length) return ''; const base = (w[0] + (w.length > 1 ? '.' + w[w.length - 1] : '')).split('').filter(c => 'abcdefghijklmnopqrstuvwxyz0123456789._-'.includes(c)).join(''); return base.slice(0, 40); };
+ let loginTouched = false;
+ $('add-access').onclick = () => {
+  cform.reset(); $('cerr').hidden = true; loginTouched = false;
+  cform.name.innerHTML = '<option value="">— без привязки —</option>' + agentList().map(a => '<option>' + esc(a) + '</option>').join('');
+  cdlg.showModal(); cform.name.focus();
+ };
+ cform.name.addEventListener('change', () => { if (!loginTouched) cform.login.value = suggestLogin(cform.name.value); });
+ cform.login.addEventListener('input', () => { loginTouched = true; });
+ $('acc-cancel').onclick = () => cdlg.close();
+ cform.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = cform.querySelector('[type=submit]'); btn.disabled = true; $('cerr').hidden = true;
+  try {
+   const j = await api({ action: 'create', login: cform.login.value, name: cform.name.value, password: cform.password.value });
+   accounts = j.accounts; renderAccess(); cdlg.close();
+   showPassword(j.login, j.password, 'Доступ создан');
+  } catch (err) { $('cerr').textContent = err.message; $('cerr').hidden = false; }
+  btn.disabled = false;
+ });
+ $('access-rows').addEventListener('change', async e => {
+  const sel = e.target.closest('[data-acc-active]'); if (!sel) return;
+  const login = sel.closest('tr').dataset.login;
+  try { const j = await api({ action: 'active', login, active: sel.value === '1' }); accounts = j.accounts; toast(sel.value === '1' ? 'Доступ включён' : 'Доступ отключён — агент выйдет из сайта'); }
+  catch (err) { toast(err.message); }
+  renderAccess();
+ });
+ $('access-rows').addEventListener('click', async e => {
+  const tr = e.target.closest('tr[data-login]'); if (!tr) return;
+  const login = tr.dataset.login;
+  try {
+   if (e.target.closest('[data-acc-reset]')) {
+    if (!confirm('Создать новый пароль для ' + login + '? Старый перестанет работать, агент выйдет из сайта.')) return;
+    const j = await api({ action: 'reset', login }); accounts = j.accounts; renderAccess(); showPassword(j.login, j.password, 'Новый пароль');
+   } else if (e.target.closest('[data-acc-del]')) {
+    if (!confirm('Удалить доступ ' + login + '? Агент больше не сможет войти. Его документы в его браузере не удаляются.')) return;
+    const j = await api({ action: 'delete', login }); accounts = j.accounts; renderAccess(); toast('Доступ удалён');
+   }
+  } catch (err) { toast(err.message); }
  });
  if (channel) channel.onmessage = () => load().then(v => { data = v; render(); });
  render();
