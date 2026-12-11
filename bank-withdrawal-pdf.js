@@ -32,7 +32,7 @@
    doc.addFont(item.file,name,'normal');
   }
   const W=297,H=210,MX=17,RIGHT=280;
-  const color={ink:'#0B0D12',blue:'#1F4FD1',muted:'#6B7280',light:'#E6E8EE',head:'#E8ECF9',alt:'#F4F5F8'};
+  const color={ink:'#0B0D12',blue:(window.EstrattoPdfStyle?window.EstrattoPdfStyle.title():'#1F4FD1'),muted:'#6B7280',light:'#E6E8EE',head:(window.EstrattoPdfStyle?window.EstrattoPdfStyle.strip():'#E8ECF9'),headInk:(window.EstrattoPdfStyle?window.EstrattoPdfStyle.ink():'#3A3F4B'),alt:'#F4F5F8'};
   function font(bold,size,textColor=color.ink){
    doc.setFont(bold?'InterSB':'InterR','normal');
    doc.setFontSize(size);doc.setTextColor(textColor);
@@ -80,7 +80,7 @@
   ];
   const leftWidth=73,rowWidth=RIGHT-MX,valueWidth=rowWidth-leftWidth-12;
   doc.setFillColor(color.head);doc.rect(MX,y,rowWidth,8,'F');
-  font(true,7.4,'#3A3F4B');doc.text('CAMPO',MX+4,y+5.5);doc.text('INFORMAZIONE',MX+leftWidth+4,y+5.5);y+=8;
+  font(true,7.4,color.headInk);doc.text('CAMPO',MX+4,y+5.5);doc.text('INFORMAZIONE',MX+leftWidth+4,y+5.5);y+=8;
   for(const [i,[label,value]] of items.entries()){
    const wrapped=lines(value,valueWidth,false,8.4);
    const height=Math.max(6.9,wrapped.length*3.8+2.7);
@@ -88,7 +88,7 @@
     doc.addPage('a4','landscape');y=24;
     font(true,10,color.blue);doc.text('Prelievo bancario (segue)',MX,y);y+=9;
     doc.setFillColor(color.head);doc.rect(MX,y,rowWidth,8,'F');
-    font(true,7.4,'#3A3F4B');doc.text('CAMPO',MX+4,y+5.5);doc.text('INFORMAZIONE',MX+leftWidth+4,y+5.5);y+=8;
+    font(true,7.4,color.headInk);doc.text('CAMPO',MX+4,y+5.5);doc.text('INFORMAZIONE',MX+leftWidth+4,y+5.5);y+=8;
    }
    if(i%2===1){doc.setFillColor(color.alt);doc.rect(MX,y,rowWidth,height,'F');}
    doc.setDrawColor(color.light);doc.line(MX,y+height,RIGHT,y+height);

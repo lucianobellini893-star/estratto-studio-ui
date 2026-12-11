@@ -18,6 +18,7 @@
     IDBFactory.prototype.deleteDatabase=function(n){return d.call(this,P+n);};}
 })();
 </script>
+<script src="pdf-style.js?v=20261211-strip"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232F5BFF'/%3E%3Cpath d='M10 9h12M10 16h12M10 23h8' stroke='white' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -29,7 +30,7 @@
 <script src="logo-composer.js?v=20261029-account-scope"></script>
 <link rel="stylesheet" href="interface.css?v=20261127-blue1">
 <link rel="stylesheet" href="contracts.css?v=20261127-blue1">
-<link rel="stylesheet" href="theme-blue.css?v=20261210-admin">
+<link rel="stylesheet" href="theme-blue.css?v=20261211-strip">
 </head>
 <body>
 
@@ -1015,9 +1016,13 @@ async function loadFonts() {
 
 /* ------------------------------------------------------------ PDF builder (landscape A4, mm) */
 const C = {
-  BLACK: "#0B0D12", BLUE: "#1F4FD1", GRAY: "#6B7280", SOFT: "#3A3F4B", LIGHT: "#D1D5DB",
-  LINE: "#E6E8EE", HEAD: "#E8ECF9", ALT: "#F4F5F8", GREEN: "#1E9D5B", RED: "#D8323C"
+  BLACK: "#0B0D12", GRAY: "#6B7280", SOFT: "#3A3F4B", LIGHT: "#D1D5DB",
+  LINE: "#E6E8EE", ALT: "#F4F5F8", GREEN: "#1E9D5B", RED: "#D8323C"
 };
+// Header strip colour is chosen by the user (pdf-style.js); text on it turns white when the strip is dark.
+Object.defineProperty(C, "BLUE", { get: () => (window.EstrattoPdfStyle ? window.EstrattoPdfStyle.title() : "#1F4FD1") });
+Object.defineProperty(C, "HEAD", { get: () => (window.EstrattoPdfStyle ? window.EstrattoPdfStyle.strip() : "#E8ECF9") });
+Object.defineProperty(C, "HEAD_INK", { get: () => (window.EstrattoPdfStyle ? window.EstrattoPdfStyle.ink() : "#3A3F4B") });
 const PT = 0.3528; // mm per point
 const W = 297, H = 210, MX = 16, RIGHT = W - MX;
 const TOP_Y = 14, LOGO_TOP = 9, ROW_STEP = 4.6;
@@ -1189,7 +1194,7 @@ async function buildPdf(data, renderContent) {
   function tableHeader(y) {
     doc.setFillColor(C.HEAD);
     doc.rect(MX, y, W - 2 * MX, HEAD_H, "F");
-    f("InterR", 7.2, C.SOFT);
+    f("InterR", 7.2, C.HEAD_INK);
     const b = cellBase(y, HEAD_H, 7.2);
     COLS.forEach((c, i) => {
       if (i === 7) doc.text(c, colX[i] + colWmm[i] - PAD, b, { align: "right" });
@@ -1846,7 +1851,7 @@ $("download").addEventListener("click", async () => {
 let rt = null;
 window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { drawSelection(); if (lastPdf) renderPreview(lastPdf.bytes, buildSeq); }, 250); });
 
-window.EstrattoDocument = { buildPdf, collectProfile: collect, relayoutLogo: drawSelection, sanitizeSvg, rasterizeSvg, getState:()=>JSON.parse(JSON.stringify(S)) };
+window.EstrattoDocument = { refresh: () => onChange(), buildPdf, collectProfile: collect, relayoutLogo: drawSelection, sanitizeSvg, rasterizeSvg, getState:()=>JSON.parse(JSON.stringify(S)) };
 
 /* boot */
 renderLogoParts();
@@ -1902,7 +1907,7 @@ renderLogoParts();
 <script src="account-picker.js?v=20261029-account-scope"></script>
 <script src="account-deposits.js?v=20261130-bonus"></script>
 <script src="account-numbers.js?v=20261029-account-scope"></script>
-<script src="account.js?v=20261127-archive1"></script>
+<script src="account.js?v=20261211-strip"></script>
 <script src="account-import.js?v=20261103-auto-import"></script>
 <script src="mail-core.js?v=20261105-joined-card"></script>
 <script src="mail.js?v=20261104-logo-centered"></script>
@@ -1911,9 +1916,9 @@ renderLogoParts();
 <script src="workspace.js?v=20261130-slim"></script>
 <script src="dashboard.js?v=20261130-nav"></script>
 <script src="mail-presets.js?v=20261130-mail2"></script>
-<script src="bank-withdrawal-pdf.js?v=20261109-footer-clean2"></script>
+<script src="bank-withdrawal-pdf.js?v=20261211-strip"></script>
 <script src="bank-withdrawal.js?v=20261127-archive1"></script>
-<script src="bank-transfer-pdf.js?v=20261109-transfer1"></script>
+<script src="bank-transfer-pdf.js?v=20261211-strip"></script>
 <script src="bank-transfer.js?v=20261127-archive1"></script>
 <script src="contracts-expanded.js?v=20261104-expanded1"></script>
 <script src="contracts-clauses.js?v=20261104-longform1"></script>

@@ -33,7 +33,7 @@
    doc.addFont(item.file,name,'normal');
   }
   const H=210,MX=17,RIGHT=280,WIDTH=RIGHT-MX,FOOT=196;
-  const color={ink:'#0B0D12',blue:'#1F4FD1',muted:'#6B7280',soft:'#3A3F4B',light:'#E6E8EE',bar:'#D1D5DB',head:'#E8ECF9',alt:'#F4F5F8'};
+  const color={ink:'#0B0D12',blue:(window.EstrattoPdfStyle?window.EstrattoPdfStyle.title():'#1F4FD1'),muted:'#6B7280',soft:'#3A3F4B',light:'#E6E8EE',bar:'#D1D5DB',head:(window.EstrattoPdfStyle?window.EstrattoPdfStyle.strip():'#E8ECF9'),headInk:(window.EstrattoPdfStyle?window.EstrattoPdfStyle.ink():'#3A3F4B'),alt:'#F4F5F8'};
   const cur=String(entry.currency||'').toUpperCase();
   function font(weight,size,textColor=color.ink){
    doc.setFont(weight==='sb'?'InterSB':weight==='m'?'InterM':'InterR','normal');
@@ -72,7 +72,7 @@
   const scale=WIDTH/cols.reduce((a,c)=>a+c[1],0);let x=MX;const colX=cols.map(c=>{const at=x;x+=c[1]*scale;return at;});
   const pad=3;
   doc.setFillColor(color.head);doc.rect(MX,y,WIDTH,9,'F');
-  font('r',7.6,color.soft);
+  font('r',7.6,color.headInk);
   cols.forEach((c,k)=>{if(k===cols.length-1)doc.text(c[0],RIGHT-pad,y+5.9,{align:'right'});else doc.text(c[0],colX[k]+pad,y+5.9);});
   y+=9;
   const cells=[entry.reference||'—',issue,entry.beneficiary,entry.bank,groupIban(entry.iban),entry.bic||'—',amount];
@@ -88,7 +88,7 @@
    let yy=top;
    font('sb',10,color.blue);doc.text(title,x0,yy);yy+=4;
    doc.setFillColor(color.head);doc.rect(x0,yy,colW,9,'F');
-   font('r',7.6,color.soft);doc.text('CAMPO',x0+pad,yy+5.9);doc.text('INFORMAZIONE',x0+labelW+pad,yy+5.9);yy+=9;
+   font('r',7.6,color.headInk);doc.text('CAMPO',x0+pad,yy+5.9);doc.text('INFORMAZIONE',x0+labelW+pad,yy+5.9);yy+=9;
    rows.forEach(([label,value,strong],k)=>{
     const lines=wrap(value,colW-labelW-pad*2,strong?'sb':'r',9.4);
     const h=Math.max(10,lines.length*4.2+5.8);

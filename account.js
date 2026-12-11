@@ -150,7 +150,7 @@
       const ensure=height=>{if(y+height>FRAME_BOTTOM)newPage();};
       const title=text=>{f('InterSB',12,C.BLUE);doc.text(text,MX,y+4.3);y+=9;};
       const header=columns=>{
-        doc.setFillColor(C.HEAD);doc.rect(MX,y,width,HEAD_H,'F');f('InterR',7.2,C.SOFT);
+        doc.setFillColor(C.HEAD);doc.rect(MX,y,width,HEAD_H,'F');f('InterR',7.2,C.HEAD_INK);
         let x=MX;
         for(const col of columns){doc.text(col.label,col.right?x+col.width-PAD:x+PAD,y+HEAD_H/2+7.2*PT*.36,{align:col.right?'right':'left'});x+=col.width;}
         y+=HEAD_H;
