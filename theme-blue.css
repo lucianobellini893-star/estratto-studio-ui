@@ -273,7 +273,9 @@ a.icon-btn { text-decoration: none; }
 
 /* ---------- PDF strip colour control (pdf-style.js) ---------- */
 .editor-heading { position: relative; }
-.strip-ctl { position: relative; align-self: flex-start; margin-left: auto; }
+.heading-actions { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; align-self: flex-end; }
+.heading-actions .back-overview { min-height: 40px; padding: 8px 16px; font-size: 13px; box-shadow: var(--shadow); border-color: transparent; }
+.strip-ctl { position: relative; }
 .strip-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px 8px 10px; border: 0; border-radius: 999px; background: #fff; color: var(--ink); font: 500 13px/20px var(--sans); white-space: nowrap; box-shadow: var(--shadow); }
 .strip-btn:hover { box-shadow: 0 2px 10px rgba(16, 24, 40, .08); }
 .strip-btn svg { width: 12px; height: 12px; opacity: .6; }
@@ -296,4 +298,4 @@ a.icon-btn { text-decoration: none; }
 .strip-own { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-2); font-size: 12.5px; cursor: pointer; }
 .strip-own input { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
 .strip-reset { border: 0; background: transparent; color: var(--blue); font: 500 12.5px var(--sans); }
-@media (max-width: 760px) { .strip-ctl { margin: 8px 0 0; } .strip-pop { left: 0; right: auto; width: min(340px, calc(100vw - 32px)); } }
+@media (max-width: 760px) { .heading-actions { margin-left: 0; align-self: flex-start; flex-wrap: wrap; } .strip-pop { left: 0; right: auto; width: min(340px, calc(100vw - 32px)); } }

@@ -306,7 +306,9 @@
       $('ac-download-message').textContent=historySaved?'PDF скачан и добавлен в историю.':'PDF скачан, но запись в историю не сохранена. Обновите страницу и проверьте доступность хранилища браузера.';$('ac-download-message').hidden=false;
     } finally { $('ac-download').disabled=false; }
   });
+  document.addEventListener('estratto:pdfstyle',()=>invalidate());
   window.EstrattoAccountForm={
+    refresh:()=>invalidate(),
     get:()=>JSON.parse(JSON.stringify(state)),
     setImportIssue:(message,target='ac-deposit-source')=>{importIssue=String(message||'');importIssueTarget=target;},
     setClient:name=>{state.clientName=name;$('ac-client-name').value=name;persist();invalidate();},

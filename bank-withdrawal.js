@@ -149,6 +149,7 @@
   }
  }
  function schedule(){last=null;clearTimeout(timer);timer=setTimeout(build,360);}
+ document.addEventListener('estratto:pdfstyle',schedule);
  for(const [id,key] of [['wd-client','client'],['wd-id','publicId']]){
   const input=$(id);input.value=state[key]||'';
   input.addEventListener('input',()=>{state[key]=input.value;save();schedule();});
