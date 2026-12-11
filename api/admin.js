@@ -158,7 +158,8 @@ async function accountsApi(req, res, cfg) {
   if (!acc.configured()) return json(res, 200, { configured: false, accounts: [] });
   const view = a => ({ login: a.login, name: a.name, active: a.active, created: a.created, updated: a.updated });
   try {
-    const data = await acc.load();
+    const oidc = req.headers['x-vercel-oidc-token'];
+    const data = await acc.load(oidc);
     const find = login => data.accounts.find(a => a.login === acc.normLogin(login));
     const now = new Date().toISOString();
     switch (body.action) {
@@ -171,7 +172,7 @@ async function accountsApi(req, res, cfg) {
         const password = String(body.password || '') || acc.generatePassword();
         if (password.length < 8) return json(res, 400, { error: 'Пароль — минимум 8 символов.' });
         data.accounts.push({ login, name, ...acc.hashPassword(password), active: true, pwv: 1, created: now, updated: now });
-        await acc.save(data);
+        await acc.save(data, oidc);
         return json(res, 200, { ok: true, login, password, accounts: data.accounts.map(view) });
       }
       case 'reset': {
@@ -179,26 +180,26 @@ async function accountsApi(req, res, cfg) {
         const password = String(body.password || '') || acc.generatePassword();
         if (password.length < 8) return json(res, 400, { error: 'Пароль — минимум 8 символов.' });
         Object.assign(a, acc.hashPassword(password), { pwv: a.pwv + 1, updated: now });
-        await acc.save(data);
+        await acc.save(data, oidc);
         return json(res, 200, { ok: true, login: a.login, password, accounts: data.accounts.map(view) });
       }
       case 'active': {
         const a = find(body.login); if (!a) return json(res, 404, { error: 'Аккаунт не найден.' });
         a.active = Boolean(body.active); a.updated = now;
-        await acc.save(data);
+        await acc.save(data, oidc);
         return json(res, 200, { ok: true, accounts: data.accounts.map(view) });
       }
       case 'rename': {
         const a = find(body.login); if (!a) return json(res, 404, { error: 'Аккаунт не найден.' });
         a.name = String(body.name || '').trim().slice(0, 60); a.updated = now;
-        await acc.save(data);
+        await acc.save(data, oidc);
         return json(res, 200, { ok: true, accounts: data.accounts.map(view) });
       }
       case 'delete': {
         const before = data.accounts.length;
         data.accounts = data.accounts.filter(a => a.login !== acc.normLogin(body.login));
         if (data.accounts.length === before) return json(res, 404, { error: 'Аккаунт не найден.' });
-        await acc.save(data);
+        await acc.save(data, oidc);
         return json(res, 200, { ok: true, accounts: data.accounts.map(view) });
       }
       default: return json(res, 400, { error: 'Неизвестное действие.' });

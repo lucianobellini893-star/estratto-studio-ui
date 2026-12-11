@@ -8,7 +8,8 @@ const SESSION_SECONDS = 12 * 60 * 60;
 
 // ---------- storage ----------
 function backend() {
-  if (process.env.BLOB_READ_WRITE_TOKEN) return 'blob';
+  // Classic token, or a store connected via OIDC (BLOB_STORE_ID; the token comes with each request on Vercel).
+  if (process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID) return 'blob';
   if (process.env.ACCOUNTS_FILE) return 'file'; // local testing only
   return null;
 }
@@ -25,7 +26,9 @@ function clean(data) {
   }
   return out;
 }
-async function load() {
+// oidc: the x-vercel-oidc-token request header, passed explicitly so it also works where the SDK cannot see the request.
+const auth = oidc => (!process.env.BLOB_READ_WRITE_TOKEN && oidc ? { oidcToken: String(oidc) } : {});
+async function load(oidc) {
   const kind = backend();
   if (kind === 'file') {
     const fs = require('fs');
@@ -33,20 +36,20 @@ async function load() {
   }
   if (kind === 'blob') {
     const { get } = require('@vercel/blob');
-    const result = await get(BLOB_PATH, { access: 'private', useCache: false });
+    const result = await get(BLOB_PATH, { access: 'private', useCache: false, ...auth(oidc) });
     if (!result || !result.stream) return empty();
     const text = await new Response(result.stream).text();
     return clean(JSON.parse(text));
   }
   return empty();
 }
-async function save(data) {
+async function save(data, oidc) {
   const body = JSON.stringify(clean(data));
   const kind = backend();
   if (kind === 'file') { require('fs').writeFileSync(process.env.ACCOUNTS_FILE, body); return; }
   if (kind === 'blob') {
     const { put } = require('@vercel/blob');
-    await put(BLOB_PATH, body, { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json' });
+    await put(BLOB_PATH, body, { access: 'private', allowOverwrite: true, addRandomSuffix: false, contentType: 'application/json', ...auth(oidc) });
     return;
   }
   throw new Error('Хранилище аккаунтов не подключено.');
@@ -98,10 +101,10 @@ function readSession(token) {
   } catch (_) { return null; }
 }
 // A session is valid only while the account is still active and its password was not reset.
-async function sessionAllowed(s) {
+async function sessionAllowed(s, oidc) {
   if (!s) return false;
   if (s.r === 'admin') return true;
-  const data = await load();
+  const data = await load(oidc);
   const a = data.accounts.find(x => x.login === s.u);
   return Boolean(a && a.active && a.pwv === s.v);
 }

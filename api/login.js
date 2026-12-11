@@ -26,7 +26,7 @@ module.exports = async function handler(req, res) {
     if (acc.same(rawLogin, adminLogin) & acc.same(password, adminPassword)) user = { u: adminLogin, r: 'admin', v: 0 };
     else if (acc.configured()) {
       try {
-        const login = acc.normLogin(rawLogin), data = await acc.load();
+        const login = acc.normLogin(rawLogin), data = await acc.load(req.headers['x-vercel-oidc-token']);
         const a = data.accounts.find(x => x.login === login);
         if (a && a.active && acc.checkPassword(a, password)) user = { u: a.login, r: 'agent', v: a.pwv };
         else if (a && !a.active && acc.checkPassword(a, password)) { await wait(500); return send(res, 403, page({ error: 'Доступ отключён администратором.', login: rawLogin })); }
@@ -40,7 +40,7 @@ module.exports = async function handler(req, res) {
   if (!ready) return send(res, 200, page({ notConfigured: true }));
   const s = acc.readSession(acc.parseCookies(req.headers.cookie).es_user);
   let ok = false;
-  try { ok = await acc.sessionAllowed(s); } catch (_) { ok = Boolean(s); }
+  try { ok = await acc.sessionAllowed(s, req.headers['x-vercel-oidc-token']); } catch (_) { ok = Boolean(s); }
   if (ok) return redirect(res, '/');
   return send(res, 200, page());
 };
