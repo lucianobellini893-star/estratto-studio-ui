@@ -11,7 +11,7 @@ export default async function middleware(request) {
   if (!acc.secret()) return pass();
   const session = acc.readSession(acc.parseCookies(request.headers.get('cookie')).es_user);
   let ok = false;
-  try { ok = await acc.sessionAllowed(session); } catch (_) { ok = Boolean(session); }
+  try { ok = await acc.sessionAllowed(session, request.headers.get('x-vercel-oidc-token')); } catch (_) { ok = Boolean(session); }
   if (ok) return pass();
   return new Response(null, { status: 302, headers: { Location: new URL('/login', request.url).toString(), 'Cache-Control': 'no-store' } });
 }
