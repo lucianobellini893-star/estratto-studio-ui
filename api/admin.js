@@ -149,7 +149,12 @@ async function accountsApi(req, res, cfg) {
   const origin = req.headers.origin, host = req.headers['x-forwarded-host'] || req.headers.host;
   if (origin && host && new URL(origin).host !== host) return json(res, 403, { error: 'Запрос с чужого сайта.' });
   let body;
-  try { body = JSON.parse(await readBody(req) || '{}'); } catch (_) { return json(res, 400, { error: 'Неверный запрос.' }); }
+  try {
+    // On Vercel the JSON body arrives already parsed (req.body is an object); locally it is a raw stream.
+    if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) body = req.body;
+    else { const raw = Buffer.isBuffer(req.body) ? req.body.toString('utf8') : typeof req.body === 'string' ? req.body : await readBody(req); body = JSON.parse(raw || '{}'); }
+  } catch (_) { return json(res, 400, { error: 'Неверный запрос.' }); }
+  if (!body || typeof body !== 'object') return json(res, 400, { error: 'Неверный запрос.' });
   if (!acc.configured()) return json(res, 200, { configured: false, accounts: [] });
   const view = a => ({ login: a.login, name: a.name, active: a.active, created: a.created, updated: a.updated });
   try {
